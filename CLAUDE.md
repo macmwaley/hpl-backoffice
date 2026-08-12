@@ -11,7 +11,7 @@ Production target: `backoffice.housewifesparadise.com`, deployed via cPanel, wit
 ### Stack decisions (per Build Plan)
 
 - **Frontend:** Blade + Livewire, not a separate SPA — chosen because cPanel shared hosting typically has no persistent Node process, so everything must ship as a single PHP/Laravel deployment. Use Livewire for the CRUD/tabular dashboard screens (quotes, catalogue, user management); Alpine.js is the fallback for lighter interactivity that doesn't need a full component round-trip.
-- **Database:** MySQL in production (cPanel standard). **Note:** local dev is currently configured for SQLite (see Architecture below) — watch for MySQL/SQLite divergence (decimal precision, enum handling, UUID storage) once this gap is addressed.
+- **Database:** MySQL, both locally and in production (matches cPanel). Local dev connects to a dedicated `hpl_backoffice` MySQL database/user (credentials in `.env`, not committed). The PHPUnit suite still runs against in-memory SQLite for speed (see `phpunit.xml`) — that's a deliberate, separate choice from the dev DB and doesn't need to track it.
 - **PDF generation:** `barryvdh/laravel-dompdf` planned, with `spatie/laravel-pdf` (headless-Chrome) as the fallback if dompdf can't hit the fidelity bar for the existing branded letterhead/VAT-table layout. Neither is installed yet — prototype against one real quote layout before committing.
 - **Auth:** Laravel Breeze (minimal footprint) — not Jetstream, since the role set is small and fixed.
 - **Authorization:** Laravel Policies/Gates mapped directly to the five roles above, not a generic permissions package.
@@ -109,7 +109,7 @@ Run all commands from the project root.
 - `php artisan test tests/Feature/SomeTest.php` — run a single test file.
 - `./vendor/bin/pint` — run Laravel Pint (code style fixer) across the codebase.
 - `./vendor/bin/pint --dirty` — run Pint only on files changed vs. git.
-- `php artisan migrate` — run database migrations (SQLite by default, see below).
+- `php artisan migrate` / `php artisan migrate:fresh` — run database migrations against the local MySQL database (see Architecture below).
 - `php artisan tinker` — interactive REPL against the app.
 - `composer run setup` — full first-time project setup (install deps, copy `.env`, generate key, migrate, build assets).
 
@@ -117,6 +117,6 @@ Run all commands from the project root.
 
 - **Bootstrap**: `bootstrap/app.php` uses Laravel 13's streamlined application configuration (no `app/Http/Kernel.php` or `app/Console/Kernel.php`) — middleware, exception handling, and routing are all registered here via the fluent `Application::configure()` builder.
 - **Routing**: web routes in `routes/web.php`, artisan console commands in `routes/console.php`, plus an automatic health-check endpoint at `/up`.
-- **Database**: SQLite locally by default (`database/database.sqlite`), configured via `DB_CONNECTION` in `.env`; production is planned to be MySQL on cPanel (see Stack decisions above) — this gap isn't resolved yet. Tests run against an in-memory SQLite database (see `phpunit.xml`).
+- **Database**: MySQL locally and in production, configured via `DB_*` in `.env` (local dev database is `hpl_backoffice`, created manually — see Stack decisions above). PHPUnit tests run against an in-memory SQLite database instead (see `phpunit.xml`), independent of the dev DB.
 - **Frontend**: Vite + Tailwind CSS v4 (via `@tailwindcss/vite`), assets in `resources/css` and `resources/js`, entry config in `vite.config.js`.
 - **Autoloading**: PSR-4 — `App\` → `app/`, `Database\Factories\` → `database/factories/`, `Database\Seeders\` → `database/seeders/`, `Tests\` → `tests/`.

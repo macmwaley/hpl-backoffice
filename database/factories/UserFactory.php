@@ -30,6 +30,12 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // it_officer is one of the two roles valid with branch_id null (both-branch
+            // scope); branch-scoped roles (sales_staff, storekeeper, ...) need a real
+            // branch_id, which requires a Branch factory that doesn't exist yet.
+            'branch_id' => null,
+            'role' => 'it_officer',
+            'active' => true,
         ];
     }
 
