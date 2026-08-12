@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+class Quotation extends Model
+{
+    use HasFactory, HasUuids;
+
+    protected $fillable = [
+        'doc_number', 'branch_id', 'client_id', 'created_by',
+        'validity_days', 'quote_date', 'status', 'voided_reason',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'quote_date' => 'date',
+        ];
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function lineItems(): HasMany
+    {
+        return $this->hasMany(QuotationLineItem::class);
+    }
+
+    public function proformaInvoice(): HasOne
+    {
+        return $this->hasOne(ProformaInvoice::class);
+    }
+}

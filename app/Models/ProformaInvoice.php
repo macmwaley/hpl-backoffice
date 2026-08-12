@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class ProformaInvoice extends Model
+{
+    use HasFactory, HasUuids;
+
+    protected $fillable = [
+        'doc_number', 'quotation_id', 'branch_id', 'client_id', 'created_by',
+        'invoice_date', 'validity_days', 'expiration_date', 'status', 'voided_reason',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'invoice_date' => 'date',
+            'expiration_date' => 'date',
+        ];
+    }
+
+    public function quotation(): BelongsTo
+    {
+        return $this->belongsTo(Quotation::class);
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function lineItems(): HasMany
+    {
+        return $this->hasMany(ProformaLineItem::class);
+    }
+
+    public function deliveryNotes(): HasMany
+    {
+        return $this->hasMany(DeliveryNote::class);
+    }
+}

@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Policies;
+
+use App\Models\ProformaInvoice;
+use App\Models\Quotation;
+use App\Models\User;
+
+class ProformaInvoicePolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return true; // all roles can list; scoping happens in the query, not here
+    }
+
+    public function view(User $user, ProformaInvoice $proformaInvoice): bool
+    {
+        return match ($user->role) {
+            'branch_manager' => $user->branch_id === $proformaInvoice->branch_id,
+            'sales_staff', 'storekeeper' => $user->id === $proformaInvoice->created_by,
+            default => false,
+        };
+    }
+
+    public function create(User $user): bool
+    {
+        return in_array($user->role, ['branch_manager', 'sales_staff', 'storekeeper']);
+    }
+
+    public function update(User $user, ProformaInvoice $proformaInvoice): bool
+    {
+        // Never editable once fulfilled, expired, or voided — only draft/sent are live.
+        if (! in_array($proformaInvoice->status, ['draft', 'sent'])) {
+            return false;
+        }
+
+        return match ($user->role) {
+            'branch_manager' => $user->branch_id === $proformaInvoice->branch_id,
+            'sales_staff', 'storekeeper' => $user->id === $proformaInvoice->created_by,
+            default => false,
+        };
+    }
+
+    public function void(User $user, ProformaInvoice $proformaInvoice): bool
+    {
+        return $this->view($user, $proformaInvoice);
+    }
+
+    /**
+     * Conversion is gated on the source Quotation (the Pro Forma doesn't exist yet),
+     * not on this policy's own view/update rules.
+     *
+     * Uses QuotationPolicy::view() (branch/creator ownership) rather than
+     * update() deliberately: update() requires status === 'draft', which can
+     * never be true at the same time as the 'accepted' status this method
+     * requires — chaining them together would make conversion permanently
+     * unreachable for every non-bypassing role.
+     */
+    public function convert(User $user, Quotation $quotation): bool
+    {
+        return app(QuotationPolicy::class)->view($user, $quotation)
+            && $quotation->status === 'accepted';
+    }
+}

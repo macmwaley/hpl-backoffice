@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Housewife's Paradise Limited (HPL) backoffice — a quotation and pro forma invoice dashboard replacing HPL's current Excel-based workflow (two branches, one shared product catalogue). Built on Laravel 13 (PHP ^8.3). This is currently a fresh, unmodified `laravel/laravel` scaffold — no custom domain models, controllers, or routes have been added yet. Full requirements: see the PRD (Housewife's Paradise Limited — Backoffice Quotation & Pro Forma Dashboard, PruidWorks Studio).
+Housewife's Paradise Limited (HPL) backoffice — a quotation and pro forma invoice dashboard replacing HPL's current Excel-based workflow (two branches, one shared product catalogue). Built on Laravel 13 (PHP ^8.3). Domain migrations, Eloquent models, and authorization policies are in place (see Core entities & Authorization below); controllers, Livewire components, and routes have not been built yet. Full requirements: see the PRD (Housewife's Paradise Limited — Backoffice Quotation & Pro Forma Dashboard, PruidWorks Studio).
 
 Production target: `backoffice.housewifesparadise.com`, deployed via cPanel, with its own dedicated database — fully separate from HPL's WordPress/WooCommerce sites (`housewifesparadise.com`, `samsungbrandstore.co.ke`). No live sync with WooCommerce in v1; catalogue is seeded via manual CSV import (Phase 2) or manual dashboard entry. Tax invoicing/receipting/bookkeeping stay in HPL's existing system — this app's terminal document is the Pro Forma Invoice.
 
@@ -37,6 +37,15 @@ Five roles, enforced at the application layer. Key asymmetries to preserve:
 
 - The product catalogue is single/central, shared across both branches — never per-branch.
 - Every document (and every status change) records creator, branch, and timestamp — this feeds an audit log and must not be optional.
+
+### Authorization
+
+Implemented per the Authorization Policy Spec (companion doc to the PRD/Build Plan). Key pattern: `App\Providers\AppServiceProvider::boot()` registers a `Gate::before` that short-circuits to `true` for `director`/`it_officer` on every ability — so individual policies in `app/Policies/` only ever need to encode the *restricted*-role rules (Branch Manager/Sales Staff/Storekeeper), never a "is this a director?" check. Policies resolve to models by Laravel's standard naming convention (`App\Policies\{Model}Policy` ↔ `App\Models\{Model}`) — no manual registration needed.
+
+- `QuotationPolicy`, `ProformaInvoicePolicy`, `DeliveryNotePolicy` share one shape: `view`/`update` check `branch_id` match for Branch Manager, `created_by` (or `issued_by` for Delivery Notes) match for Sales Staff/Storekeeper; `update` additionally requires the document still be in an editable status (`draft` for Quotations/Delivery Notes; `draft`/`sent` for Pro Formas).
+- List filtering (which documents a role sees) is **query scoping in the controller/service layer, not the policy** — policies only gate single-record actions. See the spec's `match(true)` snippet for the expected shape.
+- `ProformaInvoicePolicy::convert()` is gated against the **source Quotation's `view` rule** (branch/creator ownership) plus `status === 'accepted'` — deliberately not the Quotation's `update` rule, which requires `status === 'draft'` and would make conversion permanently unreachable if chained with the 'accepted' requirement. (The original spec called for `update`; this was a bug in that spec, caught and fixed during implementation.)
+- **Open item, not yet resolved:** whether Branch Managers get a branch-scoped view of the audit log. `AuditLogPolicy::viewAny` currently defaults to Director/IT Officer only, per the spec — confirm with the client before building the audit log UI.
 
 ### Numbering scheme
 
