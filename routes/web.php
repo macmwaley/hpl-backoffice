@@ -1,20 +1,17 @@
 <?php
 
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\QuotationController;
 use App\Models\Quotation;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::view('/', 'welcome');
 
-// M2 Spec §4. Guarded by 'auth' — note there's no login route yet (Breeze/
-// M1 auth scaffolding hasn't been installed), so an actual unauthenticated
-// browser visit will currently throw a "Route [login] not defined" error
-// rather than redirecting cleanly. Feature tests use actingAs() and aren't
-// affected; flagged as a known M1 dependency gap, not fixed here.
 Route::middleware('auth')->group(function () {
+    // Role/branch_id are live here — see DashboardController.
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
     Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
     Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
 
@@ -24,8 +21,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/quotations/{quotation}/edit', fn (Quotation $quotation) => view('quotations.edit', compact('quotation')))
         ->name('quotations.edit');
 
-    // M2 Spec step 5: status-transition endpoints. No index() — not part of
-    // this step's scope.
+    // M2 Spec step 5: status-transition endpoints. No index() — that's the
+    // second piece of this M1 cleanup, being built alongside this file.
     Route::get('/quotations/{quotation}', [QuotationController::class, 'show'])->name('quotations.show');
     Route::post('/quotations/{quotation}/send', [QuotationController::class, 'send'])->name('quotations.send');
     Route::post('/quotations/{quotation}/accept', [QuotationController::class, 'accept'])->name('quotations.accept');
@@ -39,3 +36,5 @@ Route::middleware('auth')->group(function () {
     // here; this creates the record and hands off, nothing more.
     Route::post('/quotations/{quotation}/convert', [QuotationController::class, 'convert'])->name('quotations.convert');
 });
+
+require __DIR__.'/auth.php';

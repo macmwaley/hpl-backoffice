@@ -1,4 +1,4 @@
-<x-layouts.app>
+<x-app-layout>
     <div class="mx-auto max-w-3xl py-8 space-y-4">
         <div class="flex items-center justify-between">
             <h1 class="text-xl font-semibold">{{ $quotation->doc_number }}</h1>
@@ -90,4 +90,4 @@
             </tbody>
         </table>
     </div>
-</x-layouts.app>
+</x-app-layout>
