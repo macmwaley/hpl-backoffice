@@ -22,6 +22,7 @@ class QuotationFactory extends Factory
             'created_by' => User::factory(),
             'validity_days' => 7,
             'quote_date' => now()->toDateString(),
+            'is_vat_exempt' => false,
             'status' => 'draft',
             'voided_reason' => null,
         ];

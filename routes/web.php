@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ClientController;
+use App\Models\Quotation;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -15,4 +16,11 @@ Route::get('/', function () {
 Route::middleware('auth')->group(function () {
     Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
     Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
+
+    // Page-hosting routes only — QuotationForm (Livewire) handles its own
+    // authorization/persistence. Index, show, and the send/accept/reject/
+    // void/convert transition endpoints are M2 Spec step 5, not this step.
+    Route::get('/quotations/create', fn () => view('quotations.create'))->name('quotations.create');
+    Route::get('/quotations/{quotation}/edit', fn (Quotation $quotation) => view('quotations.edit', compact('quotation')))
+        ->name('quotations.edit');
 });

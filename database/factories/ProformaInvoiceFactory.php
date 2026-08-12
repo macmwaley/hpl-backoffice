@@ -27,6 +27,7 @@ class ProformaInvoiceFactory extends Factory
             'invoice_date' => $invoiceDate->toDateString(),
             'validity_days' => $validityDays,
             'expiration_date' => $invoiceDate->copy()->addDays($validityDays)->toDateString(),
+            'is_vat_exempt' => false,
             'status' => 'draft',
             'voided_reason' => null,
         ];

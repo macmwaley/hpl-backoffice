@@ -16,6 +16,7 @@ class ClientFactory extends Factory
             'name' => fake()->name(),
             'type' => 'individual',
             'pin' => null,
+            'tax_exempt' => false,
             'phone' => fake()->phoneNumber(),
             'email' => fake()->safeEmail(),
             'address' => fake()->address(),
