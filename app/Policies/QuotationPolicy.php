@@ -43,4 +43,16 @@ class QuotationPolicy
     {
         return $this->view($user, $quotation); // same visibility rule; voided_reason is required at the request-validation layer, not here
     }
+
+    /**
+     * Editing a voided quotation (a terminal status) is a Director/IT
+     * Officer-only override, via Gate::before — no branch/creator exception
+     * for restricted roles, unlike view/update/void above. Always false
+     * here deliberately; see DocumentReopenService for the reason-required,
+     * distinctly-audited flow that actually performs the edit.
+     */
+    public function reopen(User $user, Quotation $quotation): bool
+    {
+        return false;
+    }
 }

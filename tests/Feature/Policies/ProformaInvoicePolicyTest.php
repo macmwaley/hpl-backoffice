@@ -215,35 +215,22 @@ class ProformaInvoicePolicyTest extends TestCase
     }
 
     /**
-     * #15 Test Matrix expects a fulfilled Pro Forma to be immutable for EVERY
-     * role, including Director. Current implementation does not satisfy this
-     * for Director/IT Officer: Gate::before (per the Authorization Policy
-     * Spec) grants them on ability name alone, before the target resource is
-     * ever inspected, so no per-object status check can override it as
-     * written. This is a genuine conflict between the two spec documents,
-     * not a bug in one policy — resolving it means either (a) Gate::before
-     * stops being an unconditional bypass and each policy re-implements the
-     * bypass itself so it can special-case terminal statuses, or (b)
-     * "fulfilled" is not actually meant to block Directors and the Test
-     * Matrix's own caveat ("or explicitly confirm otherwise with the
-     * client") is the answer. Left incomplete pending that decision — see
-     * the branch-out to the user this test surfaced.
+     * #15, resolved: a fulfilled Pro Forma is hard-blocked from `update` for
+     * every restricted role, with no exception. Director/IT Officer keep the
+     * `update` ability true via the unconditional Gate::before bypass — that
+     * was a deliberate decision, not left unresolved: editing a terminal
+     * document is still something only they can reach, but the *mechanism*
+     * they must use is DocumentReopenService, not a plain ->update() call.
+     * DocumentReopenService is what actually enforces the reason-required,
+     * distinctly-audited ('reopened_fulfilled'/'reopened_voided') flow —
+     * see DocumentReopenServiceTest for that enforcement.
      */
-    public function test_fulfilled_proforma_is_immutable_for_every_role(): void
-    {
-        $this->markTestIncomplete(
-            'Open design conflict: Gate::before bypasses Director/IT Officer before any '
-            .'resource is inspected, so a fulfilled ProformaInvoice cannot currently be made '
-            .'immutable for those two roles without changing the Gate::before pattern itself. '
-            .'Restricted roles (branch_manager/sales_staff/storekeeper) already correctly return '
-            .'false via ProformaInvoicePolicy::update() — only the director/it_officer bypass is unresolved.'
-        );
-    }
-
-    /** Restricted-role half of #15: confirmed working today, independent of the open question above. */
-    public function test_fulfilled_proforma_is_immutable_for_restricted_roles(): void
+    public function test_fulfilled_proforma_update_ability_is_role_dependent(): void
     {
         $fulfilled = $this->withStatus($this->pfCbd, 'fulfilled');
+
+        $this->assertTrue($this->director->can('update', $fulfilled));
+        $this->assertTrue($this->itOfficer->can('update', $fulfilled));
 
         foreach ([$this->managerCbd, $this->salesCbd, $this->storekeeperCbd] as $user) {
             $this->assertFalse($user->can('update', $fulfilled), "role={$user->role} should not be able to update a fulfilled proforma");

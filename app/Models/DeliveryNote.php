@@ -14,7 +14,7 @@ class DeliveryNote extends Model
 
     protected $fillable = [
         'doc_number', 'proforma_invoice_id', 'branch_id', 'client_id', 'issued_by',
-        'received_by_name', 'issue_date', 'status',
+        'received_by_name', 'issue_date', 'status', 'reopen_reason',
     ];
 
     protected function casts(): array

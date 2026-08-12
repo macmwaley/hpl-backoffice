@@ -45,4 +45,16 @@ class DeliveryNotePolicy
     {
         return $this->view($user, $deliveryNote);
     }
+
+    /**
+     * Editing a voided delivery note (a terminal status) is a Director/IT
+     * Officer-only override, via Gate::before — no branch/creator exception
+     * for restricted roles, unlike view/update/void above. Always false
+     * here deliberately; see DocumentReopenService for the reason-required,
+     * distinctly-audited flow that actually performs the edit.
+     */
+    public function reopen(User $user, DeliveryNote $deliveryNote): bool
+    {
+        return false;
+    }
 }

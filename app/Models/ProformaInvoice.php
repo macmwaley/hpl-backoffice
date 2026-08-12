@@ -14,7 +14,7 @@ class ProformaInvoice extends Model
 
     protected $fillable = [
         'doc_number', 'quotation_id', 'branch_id', 'client_id', 'created_by',
-        'invoice_date', 'validity_days', 'expiration_date', 'status', 'voided_reason',
+        'invoice_date', 'validity_days', 'expiration_date', 'status', 'voided_reason', 'reopen_reason',
     ];
 
     protected function casts(): array

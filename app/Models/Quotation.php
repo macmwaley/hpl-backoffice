@@ -15,7 +15,7 @@ class Quotation extends Model
 
     protected $fillable = [
         'doc_number', 'branch_id', 'client_id', 'created_by',
-        'validity_days', 'quote_date', 'status', 'voided_reason',
+        'validity_days', 'quote_date', 'status', 'voided_reason', 'reopen_reason',
     ];
 
     protected function casts(): array
