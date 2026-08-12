@@ -1,0 +1,122 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Housewife's Paradise Limited (HPL) backoffice — a quotation and pro forma invoice dashboard replacing HPL's current Excel-based workflow (two branches, one shared product catalogue). Built on Laravel 13 (PHP ^8.3). This is currently a fresh, unmodified `laravel/laravel` scaffold — no custom domain models, controllers, or routes have been added yet. Full requirements: see the PRD (Housewife's Paradise Limited — Backoffice Quotation & Pro Forma Dashboard, PruidWorks Studio).
+
+Production target: `backoffice.housewifesparadise.com`, deployed via cPanel, with its own dedicated database — fully separate from HPL's WordPress/WooCommerce sites (`housewifesparadise.com`, `samsungbrandstore.co.ke`). No live sync with WooCommerce in v1; catalogue is seeded via manual CSV import (Phase 2) or manual dashboard entry. Tax invoicing/receipting/bookkeeping stay in HPL's existing system — this app's terminal document is the Pro Forma Invoice.
+
+### Stack decisions (per Build Plan)
+
+- **Frontend:** Blade + Livewire, not a separate SPA — chosen because cPanel shared hosting typically has no persistent Node process, so everything must ship as a single PHP/Laravel deployment. Use Livewire for the CRUD/tabular dashboard screens (quotes, catalogue, user management); Alpine.js is the fallback for lighter interactivity that doesn't need a full component round-trip.
+- **Database:** MySQL in production (cPanel standard). **Note:** local dev is currently configured for SQLite (see Architecture below) — watch for MySQL/SQLite divergence (decimal precision, enum handling, UUID storage) once this gap is addressed.
+- **PDF generation:** `barryvdh/laravel-dompdf` planned, with `spatie/laravel-pdf` (headless-Chrome) as the fallback if dompdf can't hit the fidelity bar for the existing branded letterhead/VAT-table layout. Neither is installed yet — prototype against one real quote layout before committing.
+- **Auth:** Laravel Breeze (minimal footprint) — not Jetstream, since the role set is small and fixed.
+- **Authorization:** Laravel Policies/Gates mapped directly to the five roles above, not a generic permissions package.
+- **Primary keys:** UUIDs on all domain tables (not auto-increment integers).
+
+### Branches
+
+Two branches, referenced everywhere by a short code used in document numbering:
+- `CBD`
+- `2RV` (Two Rivers Mall)
+
+### Roles & permissions
+
+Five roles, enforced at the application layer. Key asymmetries to preserve:
+
+| Role | Doc visibility scope | Create Quote/Pro Forma | Edit/void docs | Manage users | Manage catalogue |
+|---|---|---|---|---|---|
+| Director | All branches | ✓ | ✓ any | ✓ | ✓ |
+| IT Officer | All branches | ✓ | ✓ any | ✓ | ✓ (primary day-to-day catalogue manager) |
+| Branch Manager | Own branch only | ✓ | ✓ own branch | Own branch staff only | ✓ full rights (backup to IT Officer) |
+| Sales Staff | Own documents only | ✓ | Own docs only, before conversion | ✗ | View/search only |
+| Storekeeper | Own branch | ✓ Quote/Pro Forma + ✓ Delivery Note/Goods Issued | Own docs only | ✗ | View only |
+
+- The product catalogue is single/central, shared across both branches — never per-branch.
+- Every document (and every status change) records creator, branch, and timestamp — this feeds an audit log and must not be optional.
+
+### Numbering scheme
+
+Single centralized, gapless sequence — this replaces HPL's drifting historical formats and is a hard requirement, not a cosmetic choice.
+
+Format: `HWP-{BranchID}-{DocType}-{Sequence}-{MMYY}`, e.g. `HWP-2RV-QT-01-0626` = 1st Quotation at Two Rivers Mall in June 2026.
+
+- Sequence resets **monthly, per branch, per document type**.
+- Doc type codes: `QT` (Quotation), `PF` (Pro Forma Invoice), `DN` (Delivery Note / Goods Issued).
+- Branch codes: `CBD`, `2RV`.
+
+### Document statuses
+
+| Status | Applies to | Meaning |
+|---|---|---|
+| Draft | Quote, Pro Forma | Created, not yet shared with client |
+| Sent | Quote, Pro Forma | Shared with client (PDF exported/delivered) |
+| Accepted | Quote | Client confirmed intent to proceed (precedes conversion) |
+| Converted | Quote | Converted into a Pro Forma Invoice |
+| Rejected | Quote | Client declined |
+| Expired | Quote, Pro Forma | Past validity/expiration date without action |
+| Voided | Quote, Pro Forma | Cancelled after creation, with reason logged |
+| Fulfilled | Pro Forma | Order completed / handed to client's external invoicing process |
+
+Delivery Notes use their own simple status set: Draft / Issued / Voided.
+
+### Core entities & schema decisions
+
+- **branches** — code (`CBD`/`2RV`, unique), name, address, phone, `paybill`, `account_name`. Fixed settings records, not retyped per document — this specifically fixes a real error class from the old workbooks (a hardcoded "YOUR NAME" placeholder that shipped to a client).
+- **users** — `branch_id` (nullable — null means Director/IT Officer, both-branch scope), name, email, password, `role` enum (`director`, `it_officer`, `branch_manager`, `sales_staff`, `storekeeper`), `active`.
+- **clients** — name, `type` enum (`individual`/`corporate`), `pin` (KRA PIN, corporate), phone, email, address.
+- **products** — name, brand, model, category, `unit_price` (VAT-inclusive), `is_service`, `active`, `source` enum (`manual`/`csv_import`), `created_by`. Single shared table, not scoped per branch.
+- **quotations** — `doc_number` (unique), `branch_id`, `client_id`, `created_by`, `validity_days` (default 7), `quote_date`, `status` enum, `voided_reason` (nullable).
+- **quotation_line_items** — `quotation_id`, `product_id` (nullable — null for custom/special-order lines), `item_no` (display order), `model`, `description`, `unit_price_incl_vat`, `quantity`.
+- **proforma_invoices** — `doc_number`, `quotation_id` (nullable — null if created directly, not converted), `branch_id`, `client_id`, `created_by`, `invoice_date`, `validity_days`, `expiration_date` (computed on save as `invoice_date + validity_days`), `status`, `voided_reason`.
+- **proforma_line_items** — same shape as `quotation_line_items`, FK to `proforma_invoices`.
+- **delivery_notes** — `doc_number` (same `HWP-{BranchID}-DN-{Sequence}-{MMYY}` scheme), `proforma_id` (nullable — optional traceability, not required), `branch_id`, `client_id`, `issued_by`, `received_by_name` (free-text/signature field for print), `issue_date`, `status`. **v1 decision: no stock-level reconciliation** — quantities recorded for audit purposes only, since stock/inventory tracking is out of scope for Phase 1.
+- **delivery_note_line_items** — `delivery_note_id`, `product_id` (nullable), `description`, `quantity_issued`. No unit price — a Delivery Note is a dispatch record, not a commercial document.
+- **audit_log** — `user_id`, `action` (e.g. `created`, `status_changed`, `voided`), `document_type` enum (`quotation`, `proforma_invoice`, `delivery_note`, `product`, `user`), `document_id`, `meta` (json, e.g. old/new status). This is the one deliberate exception to using real FKs instead of polymorphism — it's a log, not a data relationship.
+- **document_sequences** — the numbering counter table: `branch_id`, `doc_type` (`QT`/`PF`/`DN`), `period` (`MMYY`), `last_sequence`, unique on `(branch_id, doc_type, period)`. Look up or create the row for the current branch+type+month, increment atomically, format the number. **Deliberately not `COUNT(*)` on the documents table** — that approach races when two staff create documents simultaneously; this table is the concurrency-safe source of truth for numbering.
+
+Each document type gets its own line-item table (not a shared polymorphic one) — `quotation_line_items`, `proforma_line_items`, `delivery_note_line_items` — each with a nullable `product_id` for catalogue lines vs. free-text custom lines.
+
+**VAT logic (must match existing staff workflow exactly):** unit prices are entered and stored VAT-inclusive (`unit_price_incl_vat`). Ex-VAT price, VAT amount, and line total are **derived at read/render time**, not stored: `ex_vat = incl_vat ÷ 1.16`, `vat_amount = ex_vat × 0.16`. Storing them would let them drift if a price or the VAT rate is later corrected.
+
+**PDF fidelity:** exported Quote/Pro Forma PDFs must preserve HPL's existing branded layout — letterhead, terms of sale, validity statement, Paybill/Account block, Prepared By/Date fields — per branch.
+
+### Out of scope for v1
+
+Tax invoicing/bookkeeping, live WooCommerce sync, stock/inventory tracking, client-facing portal/login. See PRD §3 and §12 for full non-goals and phasing (Phase 2: CSV catalogue import tool; Phase 3 candidate: reporting/analytics, stock integration, in-system tax invoicing).
+
+### Deployment (cPanel)
+
+- Document root is Laravel's `public/` folder, not the project root — keeps `.env` and application code outside the web-accessible path.
+- Dedicated MySQL database + user (cPanel MySQL Database Wizard), never shared with the WordPress/WooCommerce database.
+- Deployment path depends on host SSH/Composer availability: SSH+Composer → `composer install --no-dev` + migrate over SSH; no-SSH → build `vendor/` locally and upload the full app via File Manager/FTP, migrate via a one-time protected web route.
+- Production `.env` must set `APP_ENV=production`, `APP_DEBUG=false` — debug mode on a public subdomain would leak stack traces of internal business data.
+- AutoSSL (Let's Encrypt) required before go-live.
+
+## Commands
+
+Run all commands from the project root.
+
+- `composer run dev` — start the local dev environment (runs `php artisan dev`, which concurrently serves the app, queue listener, and Vite).
+- `php artisan serve` — run just the PHP dev server.
+- `npm run dev` — run just the Vite dev server (for asset changes).
+- `npm run build` — build frontend assets for production.
+- `composer run test` or `php artisan test` — run the full test suite (PHPUnit).
+- `php artisan test --filter=TestName` — run a single test by method/class name.
+- `php artisan test tests/Feature/SomeTest.php` — run a single test file.
+- `./vendor/bin/pint` — run Laravel Pint (code style fixer) across the codebase.
+- `./vendor/bin/pint --dirty` — run Pint only on files changed vs. git.
+- `php artisan migrate` — run database migrations (SQLite by default, see below).
+- `php artisan tinker` — interactive REPL against the app.
+- `composer run setup` — full first-time project setup (install deps, copy `.env`, generate key, migrate, build assets).
+
+## Architecture
+
+- **Bootstrap**: `bootstrap/app.php` uses Laravel 13's streamlined application configuration (no `app/Http/Kernel.php` or `app/Console/Kernel.php`) — middleware, exception handling, and routing are all registered here via the fluent `Application::configure()` builder.
+- **Routing**: web routes in `routes/web.php`, artisan console commands in `routes/console.php`, plus an automatic health-check endpoint at `/up`.
+- **Database**: SQLite locally by default (`database/database.sqlite`), configured via `DB_CONNECTION` in `.env`; production is planned to be MySQL on cPanel (see Stack decisions above) — this gap isn't resolved yet. Tests run against an in-memory SQLite database (see `phpunit.xml`).
+- **Frontend**: Vite + Tailwind CSS v4 (via `@tailwindcss/vite`), assets in `resources/css` and `resources/js`, entry config in `vite.config.js`.
+- **Autoloading**: PSR-4 — `App\` → `app/`, `Database\Factories\` → `database/factories/`, `Database\Seeders\` → `database/seeders/`, `Tests\` → `tests/`.
