@@ -236,4 +236,33 @@ class ProformaInvoicePolicyTest extends TestCase
             $this->assertFalse($user->can('update', $fulfilled), "role={$user->role} should not be able to update a fulfilled proforma");
         }
     }
+
+    /**
+     * void() must reject every terminal status for restricted roles — matching
+     * QuotationPolicy::void() (added at the same time, same reasoning: nothing
+     * previously stopped an already-fulfilled/expired/voided Pro Forma from
+     * being "voided" again). Director/IT still show true here via Gate::before,
+     * same as update() above — the void() ability itself isn't where that gets
+     * closed; see the note on this method for why a future controller can't
+     * rely on this check alone.
+     */
+    public function test_void_rejects_every_terminal_status_for_restricted_roles(): void
+    {
+        foreach (['expired', 'voided', 'fulfilled'] as $status) {
+            $terminal = $this->withStatus($this->pfCbd, $status);
+
+            foreach ([$this->managerCbd, $this->salesCbd, $this->storekeeperCbd] as $user) {
+                $this->assertFalse($user->can('void', $terminal), "role={$user->role} should not be able to void a {$status} proforma");
+            }
+        }
+    }
+
+    public function test_void_still_works_for_non_terminal_statuses(): void
+    {
+        foreach (['draft', 'sent'] as $status) {
+            $nonTerminal = $this->withStatus($this->pfCbd, $status);
+
+            $this->assertTrue($this->salesCbd->can('void', $nonTerminal), "sales_staff should be able to void a {$status} proforma");
+        }
+    }
 }

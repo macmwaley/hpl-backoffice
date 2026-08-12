@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\QuotationController;
 use App\Models\Quotation;
 use Illuminate\Support\Facades\Route;
 
@@ -18,9 +19,16 @@ Route::middleware('auth')->group(function () {
     Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
 
     // Page-hosting routes only — QuotationForm (Livewire) handles its own
-    // authorization/persistence. Index, show, and the send/accept/reject/
-    // void/convert transition endpoints are M2 Spec step 5, not this step.
+    // authorization/persistence.
     Route::get('/quotations/create', fn () => view('quotations.create'))->name('quotations.create');
     Route::get('/quotations/{quotation}/edit', fn (Quotation $quotation) => view('quotations.edit', compact('quotation')))
         ->name('quotations.edit');
+
+    // M2 Spec step 5: status-transition endpoints. No index() — not part of
+    // this step's scope; convert() (the seam into Pro Forma) is step 7.
+    Route::get('/quotations/{quotation}', [QuotationController::class, 'show'])->name('quotations.show');
+    Route::post('/quotations/{quotation}/send', [QuotationController::class, 'send'])->name('quotations.send');
+    Route::post('/quotations/{quotation}/accept', [QuotationController::class, 'accept'])->name('quotations.accept');
+    Route::post('/quotations/{quotation}/reject', [QuotationController::class, 'reject'])->name('quotations.reject');
+    Route::post('/quotations/{quotation}/void', [QuotationController::class, 'void'])->name('quotations.void');
 });

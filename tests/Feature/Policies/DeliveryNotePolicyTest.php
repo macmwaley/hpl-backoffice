@@ -140,4 +140,38 @@ class DeliveryNotePolicyTest extends TestCase
         $this->assertNull($note->proforma_invoice_id);
         $this->assertNotNull($note->id);
     }
+
+    /** Same fixture with a different status, unsaved — policies only read the attribute. */
+    protected function withStatus(DeliveryNote $note, string $status): DeliveryNote
+    {
+        $clone = clone $note;
+        $clone->status = $status;
+
+        return $clone;
+    }
+
+    /**
+     * void() must reject the terminal status for restricted roles — matching
+     * QuotationPolicy::void() (added at the same time, same reasoning:
+     * nothing previously stopped an already-voided delivery note from being
+     * "voided" again). Director still shows true here via Gate::before —
+     * see the note on this method for why a future controller can't rely
+     * on this check alone.
+     */
+    public function test_void_rejects_an_already_voided_note_for_restricted_roles(): void
+    {
+        $voided = $this->withStatus($this->dnCbd, 'voided');
+
+        $this->assertFalse($this->managerCbd->can('void', $voided));
+        $this->assertFalse($this->storekeeperCbd->can('void', $voided));
+    }
+
+    public function test_void_still_works_for_non_terminal_statuses(): void
+    {
+        foreach (['draft', 'issued'] as $status) {
+            $nonTerminal = $this->withStatus($this->dnCbd, $status);
+
+            $this->assertTrue($this->managerCbd->can('void', $nonTerminal), "branch_manager should be able to void a {$status} delivery note");
+        }
+    }
 }

@@ -7,6 +7,13 @@ use App\Models\User;
 
 class DeliveryNotePolicy
 {
+    /**
+     * The only terminal status a Delivery Note has — 'draft' and 'issued'
+     * are both non-terminal. Only DocumentReopenService's reason-required,
+     * distinctly-audited override can touch a voided one.
+     */
+    private const TERMINAL_STATUSES = ['voided'];
+
     public function viewAny(User $user): bool
     {
         return true; // all roles can list; scoping happens in the query, not here
@@ -41,9 +48,19 @@ class DeliveryNotePolicy
         };
     }
 
+    /**
+     * "any non-terminal status → voided", matching QuotationPolicy::void().
+     * NOTE for whoever builds the Delivery Note controller (M4): this alone
+     * isn't sufficient — Gate::before bypasses this check entirely for
+     * Director/IT Officer, since it never even calls this method for them.
+     * The controller needs its own independent status guard ahead of
+     * authorize(), same as QuotationController::ensureNotTerminal(), or a
+     * Director could silently re-void an already-voided delivery note
+     * through this endpoint.
+     */
     public function void(User $user, DeliveryNote $deliveryNote): bool
     {
-        return $this->view($user, $deliveryNote);
+        return ! in_array($deliveryNote->status, self::TERMINAL_STATUSES, true) && $this->view($user, $deliveryNote);
     }
 
     /**

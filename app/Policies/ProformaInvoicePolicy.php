@@ -8,6 +8,13 @@ use App\Models\User;
 
 class ProformaInvoicePolicy
 {
+    /**
+     * Statuses a Pro Forma can never leave via void() — only
+     * DocumentReopenService's reason-required, distinctly-audited override
+     * can touch a document in one of these.
+     */
+    private const TERMINAL_STATUSES = ['expired', 'voided', 'fulfilled'];
+
     public function viewAny(User $user): bool
     {
         return true; // all roles can list; scoping happens in the query, not here
@@ -41,9 +48,19 @@ class ProformaInvoicePolicy
         };
     }
 
+    /**
+     * "any non-terminal status → voided", matching QuotationPolicy::void().
+     * NOTE for whoever builds the Pro Forma controller (M3): this alone
+     * isn't sufficient — Gate::before bypasses this check entirely for
+     * Director/IT Officer, since it never even calls this method for them.
+     * The controller needs its own independent status guard ahead of
+     * authorize(), same as QuotationController::ensureNotTerminal(), or a
+     * Director could silently re-void an already-fulfilled Pro Forma through
+     * this endpoint.
+     */
     public function void(User $user, ProformaInvoice $proformaInvoice): bool
     {
-        return $this->view($user, $proformaInvoice);
+        return ! in_array($proformaInvoice->status, self::TERMINAL_STATUSES, true) && $this->view($user, $proformaInvoice);
     }
 
     /**
