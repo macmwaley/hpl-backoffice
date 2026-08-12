@@ -18,15 +18,18 @@
                 </div>
             </div>
 
-            @can('create', App\Models\Quotation::class)
-                <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                    <div class="p-6">
+            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+                <div class="p-6 flex gap-2">
+                    @can('create', App\Models\Quotation::class)
                         <a href="{{ route('quotations.create') }}" class="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white">
                             New Quotation
                         </a>
-                    </div>
+                    @endcan
+                    <a href="{{ route('quotations.index') }}" class="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium">
+                        View Quotations
+                    </a>
                 </div>
-            @endcan
+            </div>
         </div>
     </div>
 </x-app-layout>

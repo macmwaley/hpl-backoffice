@@ -15,14 +15,18 @@ Route::middleware('auth')->group(function () {
     Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
     Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
 
+    // Policy Spec §2 query-scoping — see QuotationController::index().
+    Route::get('/quotations', [QuotationController::class, 'index'])->name('quotations.index');
+
     // Page-hosting routes only — QuotationForm (Livewire) handles its own
-    // authorization/persistence.
+    // authorization/persistence. /quotations/create must stay registered
+    // before /quotations/{quotation} below, or the {quotation}
+    // route-model-binding wildcard would swallow the literal "create" segment.
     Route::get('/quotations/create', fn () => view('quotations.create'))->name('quotations.create');
     Route::get('/quotations/{quotation}/edit', fn (Quotation $quotation) => view('quotations.edit', compact('quotation')))
         ->name('quotations.edit');
 
-    // M2 Spec step 5: status-transition endpoints. No index() — that's the
-    // second piece of this M1 cleanup, being built alongside this file.
+    // M2 Spec step 5: status-transition endpoints.
     Route::get('/quotations/{quotation}', [QuotationController::class, 'show'])->name('quotations.show');
     Route::post('/quotations/{quotation}/send', [QuotationController::class, 'send'])->name('quotations.send');
     Route::post('/quotations/{quotation}/accept', [QuotationController::class, 'accept'])->name('quotations.accept');

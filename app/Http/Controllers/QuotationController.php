@@ -16,15 +16,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * M2 Spec §3/§4/§5 steps 5-7: status-transition endpoints, PDF export, and
- * the Convert-to-Pro-Forma seam into M3. No index() here: not part of any
- * of these steps' scope, and the Policy Spec's query-scoping rules for it
- * belong with whatever later step builds the dashboard/listing views.
- * convert() is deliberately the *only* thing this controller does that
- * touches ProformaInvoice — creating the record and copying line items,
- * nothing more. No ProformaInvoiceController, no Pro Forma show/PDF/status
- * endpoints — that's M3's work, not this step's, per the spec's own
- * "hand off cleanly rather than blurring into Pro Forma work."
+ * M2 Spec §3/§4/§5 steps 5-7 (status transitions, PDF export, Convert-to-
+ * Pro-Forma) plus the M1-cleanup index(). convert() is deliberately the
+ * only thing this controller does that touches ProformaInvoice — creating
+ * the record and copying line items, nothing more. No
+ * ProformaInvoiceController, no Pro Forma show/PDF/status endpoints —
+ * that's M3's work, per the spec's own "hand off cleanly rather than
+ * blurring into Pro Forma work."
  *
  * Every transition checks the quotation's current status independently of
  * authorize(), before it — not just inside the policy method. Gate::before
@@ -40,6 +38,32 @@ use Illuminate\View\View;
 class QuotationController extends Controller
 {
     private const TERMINAL_STATUSES = ['rejected', 'expired', 'voided', 'converted'];
+
+    /**
+     * Policy Spec §2 query-scoping, Test Matrix cases #44-46: this is list
+     * FILTERING, not single-record authorization — QuotationPolicy::view()
+     * gates one record at a time and is irrelevant here. viewAny() just
+     * confirms the role is allowed to list at all (true for everyone); which
+     * *rows* they see is this match(), not a policy method.
+     */
+    public function index(Request $request): View
+    {
+        $this->authorize('viewAny', Quotation::class);
+
+        $user = $request->user();
+
+        $quotations = match (true) {
+            in_array($user->role, ['director', 'it_officer']) => Quotation::query(),
+            $user->role === 'branch_manager' => Quotation::where('branch_id', $user->branch_id),
+            default => Quotation::where('created_by', $user->id),
+        };
+
+        $quotations = $quotations->with(['client', 'branch', 'creator'])
+            ->latest('quote_date')
+            ->paginate(20);
+
+        return view('quotations.index', compact('quotations'));
+    }
 
     public function show(Quotation $quotation): View
     {
