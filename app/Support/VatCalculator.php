@@ -17,23 +17,32 @@ class VatCalculator
     private const VAT_RATE = 0.16;
 
     /**
+     * Every value here is derived from full-precision intermediates and
+     * rounded exactly once, at the point it's returned — never by rounding
+     * an intermediate first and then multiplying. Verified against a real
+     * historical quote (docs/refs/QUOTE-GM18011685_CBK): unit_price_incl_vat
+     * 5000.00 × qty 110 prints ex-VAT unit 4,310.34 and line total (ex-VAT)
+     * 474,137.93. Rounding the unit price to 4,310.34 *first* and then
+     * multiplying by 110 gives 474,137.40 — visibly wrong against the real
+     * document. Only "compute precise, round once" reproduces it exactly.
+     *
      * @return array{ex_vat_unit: float, vat_amount_unit: float, line_total_excl_vat: float, line_total_vat: float, line_total_incl_vat: float}
      */
     public static function forLine(float $unitPriceInclVat, int $quantity, bool $vatExempt): array
     {
-        $exVatUnit = $vatExempt
+        $exVatUnitPrecise = $vatExempt
             ? $unitPriceInclVat
-            : round($unitPriceInclVat / (1 + self::VAT_RATE), 2);
+            : $unitPriceInclVat / (1 + self::VAT_RATE);
 
-        $vatAmountUnit = $vatExempt
+        $vatAmountUnitPrecise = $vatExempt
             ? 0.0
-            : round($exVatUnit * self::VAT_RATE, 2);
+            : $exVatUnitPrecise * self::VAT_RATE;
 
         return [
-            'ex_vat_unit' => $exVatUnit,
-            'vat_amount_unit' => $vatAmountUnit,
-            'line_total_excl_vat' => round($exVatUnit * $quantity, 2),
-            'line_total_vat' => round($vatAmountUnit * $quantity, 2),
+            'ex_vat_unit' => round($exVatUnitPrecise, 2),
+            'vat_amount_unit' => round($vatAmountUnitPrecise, 2),
+            'line_total_excl_vat' => round($exVatUnitPrecise * $quantity, 2),
+            'line_total_vat' => round($vatAmountUnitPrecise * $quantity, 2),
             'line_total_incl_vat' => round($unitPriceInclVat * $quantity, 2),
         ];
     }

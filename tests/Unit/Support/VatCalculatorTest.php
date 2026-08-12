@@ -60,4 +60,26 @@ class VatCalculatorTest extends TestCase
         $this->assertSame(0.0, $totals['total_vat']);
         $this->assertSame(0.0, $totals['grand_total_incl_vat']);
     }
+
+    /**
+     * Regression test for a real rounding-order bug: rounding the ex-VAT
+     * unit price to 2dp *before* multiplying by quantity gives 474,137.40
+     * here — visibly wrong against the actual historical document
+     * (docs/refs/QUOTE-GM18011685_CBK, item 1: unit price incl. VAT 5,000.00,
+     * qty 110). The correct figure, 474,137.93, only comes from computing at
+     * full precision and rounding once at the end. The earlier version of
+     * this test suite used 1160/1.16 = 1000 exactly, which divides evenly
+     * and couldn't have caught this — this test uses the real, non-round
+     * historical figures specifically so it can't happen again unnoticed.
+     */
+    public function test_matches_real_historical_quote_gm18011685(): void
+    {
+        $result = VatCalculator::forLine(5000.0, 110, vatExempt: false);
+
+        $this->assertSame(4310.34, $result['ex_vat_unit']);
+        $this->assertSame(689.66, $result['vat_amount_unit']);
+        $this->assertSame(474137.93, $result['line_total_excl_vat']);
+        $this->assertSame(75862.07, $result['line_total_vat']);
+        $this->assertSame(550000.0, $result['line_total_incl_vat']);
+    }
 }

@@ -31,4 +31,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/quotations/{quotation}/accept', [QuotationController::class, 'accept'])->name('quotations.accept');
     Route::post('/quotations/{quotation}/reject', [QuotationController::class, 'reject'])->name('quotations.reject');
     Route::post('/quotations/{quotation}/void', [QuotationController::class, 'void'])->name('quotations.void');
+
+    // M2 Spec step 6.
+    Route::get('/quotations/{quotation}/pdf', [QuotationController::class, 'pdf'])->name('quotations.pdf');
 });

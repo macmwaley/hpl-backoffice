@@ -4,17 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Quotation;
+use App\Support\VatCalculator;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as DomPdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
- * M2 Spec §3/§4/§5 step 5: status-transition endpoints. PDF generation on
- * send() is deferred to step 6 (no dompdf/template yet) — this only flips
- * the status. convert() (the seam into Pro Forma / M3) is explicitly step 7,
- * not this one. No index() here either: not part of step 5's scope, and the
- * Policy Spec's query-scoping rules for it belong with whatever later step
- * builds the dashboard/listing views.
+ * M2 Spec §3/§4/§5 step 5: status-transition endpoints. convert() (the seam
+ * into Pro Forma / M3) is explicitly step 7, not this one. No index() here
+ * either: not part of step 5's scope, and the Policy Spec's query-scoping
+ * rules for it belong with whatever later step builds the dashboard/listing
+ * views.
  *
  * Every transition checks the quotation's current status independently of
  * authorize(), before it — not just inside the policy method. Gate::before
@@ -37,17 +40,54 @@ class QuotationController extends Controller
         return view('quotations.show', compact('quotation'));
     }
 
-    public function send(Quotation $quotation): RedirectResponse
+    /**
+     * M2 Spec §3: "draft → sent, triggered by the PDF export/share action,
+     * not a separate manual toggle — staff think of 'sending it', not
+     * 'marking as sent'." So this both flips the status AND hands back the
+     * actual PDF as the response, in one request — not a redirect plus a
+     * separate link the way accept/reject/void are. See pdf() below for the
+     * any-status preview/re-download endpoint.
+     */
+    public function send(Quotation $quotation): Response
     {
         $this->ensureStatus($quotation, 'draft');
         $this->authorize('send', $quotation);
 
         $this->transition($quotation, 'sent');
 
-        // TODO (M2 step 6): trigger PDF generation here once the Blade
-        // template exists — per the spec, staff experience "sending" as one
-        // action, not a status flip plus a separate export step.
-        return back();
+        return $this->renderPdf($quotation)->download("{$quotation->doc_number}.pdf");
+    }
+
+    /**
+     * Any-status preview/re-download — unlike send() above, this never
+     * transitions status, just renders whatever the document currently is.
+     */
+    public function pdf(Quotation $quotation): Response
+    {
+        $this->authorize('view', $quotation);
+
+        return $this->renderPdf($quotation)->stream("{$quotation->doc_number}.pdf");
+    }
+
+    private function renderPdf(Quotation $quotation): DomPdf
+    {
+        $lines = $quotation->lineItems->map(fn ($line) => [
+            'model' => $line->model,
+            'description' => $line->description,
+            'quantity' => $line->quantity,
+            'unit_price_incl_vat' => (float) $line->unit_price_incl_vat,
+            ...VatCalculator::forLine((float) $line->unit_price_incl_vat, $line->quantity, $quotation->is_vat_exempt),
+        ]);
+
+        $totals = VatCalculator::forDocument(
+            $quotation->lineItems->map(fn ($line) => [
+                'unit_price_incl_vat' => (float) $line->unit_price_incl_vat,
+                'quantity' => $line->quantity,
+            ])->all(),
+            $quotation->is_vat_exempt
+        );
+
+        return Pdf::loadView('pdf.quotation', compact('quotation', 'lines', 'totals'));
     }
 
     public function accept(Quotation $quotation): RedirectResponse

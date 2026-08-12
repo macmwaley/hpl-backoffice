@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Client;
 use App\Models\Quotation;
+use App\Models\QuotationLineItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -46,6 +47,35 @@ class QuotationControllerTest extends TestCase
         $this->actingAs($user)->get(route('quotations.show', $quotation))->assertOk();
     }
 
+    public function test_pdf_is_downloadable_by_the_owner(): void
+    {
+        $user = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation(['created_by' => $user->id]);
+        QuotationLineItem::factory()->create(['quotation_id' => $quotation->id]);
+
+        $response = $this->actingAs($user)->get(route('quotations.pdf', $quotation));
+
+        $response->assertOk();
+        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
+    }
+
+    public function test_pdf_renders_with_no_line_items(): void
+    {
+        $user = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation(['created_by' => $user->id]);
+
+        $this->actingAs($user)->get(route('quotations.pdf', $quotation))->assertOk();
+    }
+
+    public function test_pdf_is_forbidden_for_a_colleague(): void
+    {
+        $owner = User::factory()->salesStaff($this->cbd)->create();
+        $other = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation(['created_by' => $owner->id]);
+
+        $this->actingAs($other)->get(route('quotations.pdf', $quotation))->assertForbidden();
+    }
+
     public function test_show_is_forbidden_for_a_colleague(): void
     {
         $owner = User::factory()->salesStaff($this->cbd)->create();
@@ -59,8 +89,15 @@ class QuotationControllerTest extends TestCase
     {
         $user = User::factory()->salesStaff($this->cbd)->create();
         $quotation = $this->quotation(['created_by' => $user->id, 'status' => 'draft']);
+        QuotationLineItem::factory()->create(['quotation_id' => $quotation->id]);
 
-        $this->actingAs($user)->post(route('quotations.send', $quotation))->assertRedirect();
+        // send() both transitions the status AND hands back the PDF as the
+        // response in one request, per the spec: staff experience "sending"
+        // as one action, not a status flip plus a separate export step.
+        $response = $this->actingAs($user)->post(route('quotations.send', $quotation));
+
+        $response->assertOk();
+        $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
 
         $quotation->refresh();
         $this->assertSame('sent', $quotation->status);
