@@ -262,4 +262,126 @@ class QuotationControllerTest extends TestCase
             ->post(route('quotations.void', $quotation), ['reason' => 'Not my branch'])
             ->assertForbidden();
     }
+
+    public function test_owner_can_convert_an_accepted_quotation(): void
+    {
+        $user = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation([
+            'created_by' => $user->id,
+            'status' => 'accepted',
+            'is_vat_exempt' => false,
+            'validity_days' => 5,
+        ]);
+        QuotationLineItem::factory()->create([
+            'quotation_id' => $quotation->id,
+            'product_id' => null,
+            'item_no' => 1,
+            'model' => 'Samsung Remote',
+            'description' => 'Samsung remote control',
+            'unit_price_incl_vat' => 5000,
+            'quantity' => 110,
+        ]);
+
+        $response = $this->actingAs($user)->post(route('quotations.convert', $quotation));
+
+        $response->assertRedirect(route('quotations.show', $quotation));
+
+        $quotation->refresh();
+        $this->assertSame('converted', $quotation->status);
+
+        $proforma = $quotation->proformaInvoice;
+        $this->assertNotNull($proforma);
+        $this->assertStringStartsWith('HWP-CBD-PF-', $proforma->doc_number);
+        $this->assertSame($quotation->branch_id, $proforma->branch_id);
+        $this->assertSame($quotation->client_id, $proforma->client_id);
+        $this->assertSame($user->id, $proforma->created_by);
+        $this->assertSame(5, $proforma->validity_days);
+        $this->assertSame(
+            $proforma->invoice_date->copy()->addDays(5)->toDateString(),
+            $proforma->expiration_date->toDateString()
+        );
+        $this->assertSame('draft', $proforma->status);
+
+        $line = $proforma->lineItems->sole();
+        $this->assertSame('Samsung Remote', $line->model);
+        $this->assertSame('Samsung remote control', $line->description);
+        $this->assertSame('5000.00', $line->unit_price_incl_vat);
+        $this->assertSame(110, $line->quantity);
+
+        $quotationEntry = AuditLog::query()
+            ->where('document_type', 'quotation')
+            ->where('document_id', $quotation->id)
+            ->sole();
+        $this->assertSame('status_changed', $quotationEntry->action);
+        $this->assertSame('accepted', $quotationEntry->meta['from']);
+        $this->assertSame('converted', $quotationEntry->meta['to']);
+
+        $proformaEntry = AuditLog::query()
+            ->where('document_type', 'proforma_invoice')
+            ->where('document_id', $proforma->id)
+            ->sole();
+        $this->assertSame('created', $proformaEntry->action);
+        $this->assertSame($quotation->id, $proformaEntry->meta['source_quotation_id']);
+    }
+
+    /** Explicit check per the spec's own instruction to confirm this carries over correctly. */
+    public function test_is_vat_exempt_carries_over_from_quotation_to_proforma(): void
+    {
+        $user = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation(['created_by' => $user->id, 'status' => 'accepted', 'is_vat_exempt' => true]);
+        QuotationLineItem::factory()->create(['quotation_id' => $quotation->id]);
+
+        $this->actingAs($user)->post(route('quotations.convert', $quotation));
+
+        $this->assertTrue($quotation->fresh()->proformaInvoice->is_vat_exempt);
+    }
+
+    public function test_cannot_convert_a_quotation_that_is_not_accepted(): void
+    {
+        $user = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation(['created_by' => $user->id, 'status' => 'sent']);
+
+        $this->actingAs($user)->post(route('quotations.convert', $quotation))->assertForbidden();
+
+        $this->assertNull($quotation->fresh()->proformaInvoice);
+    }
+
+    public function test_colleague_cannot_convert_someone_elses_accepted_quotation(): void
+    {
+        $owner = User::factory()->salesStaff($this->cbd)->create();
+        $other = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation(['created_by' => $owner->id, 'status' => 'accepted']);
+
+        $this->actingAs($other)->post(route('quotations.convert', $quotation))->assertForbidden();
+    }
+
+    public function test_branch_manager_can_convert_a_colleagues_accepted_quotation(): void
+    {
+        $manager = User::factory()->branchManager($this->cbd)->create();
+        $staff = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation(['created_by' => $staff->id, 'status' => 'accepted']);
+        QuotationLineItem::factory()->create(['quotation_id' => $quotation->id]);
+
+        $this->actingAs($manager)->post(route('quotations.convert', $quotation))->assertRedirect();
+
+        $this->assertSame('converted', $quotation->fresh()->status);
+    }
+
+    /**
+     * Same independent-guard principle as the other four transitions:
+     * Gate::before bypasses convert()'s "must be accepted" check entirely
+     * for Director/IT Officer, since it never calls the policy method for
+     * them. Without ensureStatus() here, a Director could convert a draft
+     * quotation straight into a Pro Forma.
+     */
+    public function test_even_director_cannot_convert_a_quotation_that_is_not_accepted(): void
+    {
+        $director = User::factory()->director()->create();
+        $quotation = $this->quotation(['status' => 'draft']);
+
+        $this->actingAs($director)->post(route('quotations.convert', $quotation))->assertForbidden();
+
+        $this->assertSame('draft', $quotation->fresh()->status);
+        $this->assertNull($quotation->fresh()->proformaInvoice);
+    }
 }

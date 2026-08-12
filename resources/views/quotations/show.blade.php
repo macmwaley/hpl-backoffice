@@ -58,7 +58,18 @@
                     <button type="submit" class="rounded-md border border-red-300 px-3 py-2 text-sm font-medium text-red-700">Void</button>
                 </form>
             @endcan
+
+            @can('convert', [App\Models\ProformaInvoice::class, $quotation])
+                <form method="POST" action="{{ route('quotations.convert', $quotation) }}">
+                    @csrf
+                    <button type="submit" class="rounded-md bg-purple-600 px-3 py-2 text-sm font-medium text-white">Convert to Pro Forma</button>
+                </form>
+            @endcan
         </div>
+
+        @if ($quotation->status === 'converted' && $quotation->proformaInvoice)
+            <p class="text-sm text-gray-600">Converted to Pro Forma <span class="font-medium">{{ $quotation->proformaInvoice->doc_number }}</span>.</p>
+        @endif
 
         <table class="w-full text-sm">
             <thead>

@@ -25,7 +25,7 @@ Route::middleware('auth')->group(function () {
         ->name('quotations.edit');
 
     // M2 Spec step 5: status-transition endpoints. No index() — not part of
-    // this step's scope; convert() (the seam into Pro Forma) is step 7.
+    // this step's scope.
     Route::get('/quotations/{quotation}', [QuotationController::class, 'show'])->name('quotations.show');
     Route::post('/quotations/{quotation}/send', [QuotationController::class, 'send'])->name('quotations.send');
     Route::post('/quotations/{quotation}/accept', [QuotationController::class, 'accept'])->name('quotations.accept');
@@ -34,4 +34,8 @@ Route::middleware('auth')->group(function () {
 
     // M2 Spec step 6.
     Route::get('/quotations/{quotation}/pdf', [QuotationController::class, 'pdf'])->name('quotations.pdf');
+
+    // M2 Spec step 7 — the seam into M3. No Pro Forma show/pdf/status routes
+    // here; this creates the record and hands off, nothing more.
+    Route::post('/quotations/{quotation}/convert', [QuotationController::class, 'convert'])->name('quotations.convert');
 });

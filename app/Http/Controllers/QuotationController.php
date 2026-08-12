@@ -3,31 +3,39 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\ProformaInvoice;
 use App\Models\Quotation;
+use App\Services\DocumentNumberService;
 use App\Support\VatCalculator;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * M2 Spec §3/§4/§5 step 5: status-transition endpoints. convert() (the seam
- * into Pro Forma / M3) is explicitly step 7, not this one. No index() here
- * either: not part of step 5's scope, and the Policy Spec's query-scoping
- * rules for it belong with whatever later step builds the dashboard/listing
- * views.
+ * M2 Spec §3/§4/§5 steps 5-7: status-transition endpoints, PDF export, and
+ * the Convert-to-Pro-Forma seam into M3. No index() here: not part of any
+ * of these steps' scope, and the Policy Spec's query-scoping rules for it
+ * belong with whatever later step builds the dashboard/listing views.
+ * convert() is deliberately the *only* thing this controller does that
+ * touches ProformaInvoice — creating the record and copying line items,
+ * nothing more. No ProformaInvoiceController, no Pro Forma show/PDF/status
+ * endpoints — that's M3's work, not this step's, per the spec's own
+ * "hand off cleanly rather than blurring into Pro Forma work."
  *
  * Every transition checks the quotation's current status independently of
  * authorize(), before it — not just inside the policy method. Gate::before
  * grants Director/IT Officer every ability on name alone, so a policy's own
- * FROM-status check (e.g. "must be draft") never even runs for them. Without
- * an independent guard here, they could silently re-trigger a transition on
- * a quotation that's already past it — most seriously, void an already-
- * converted quotation that may already have a live Pro Forma. That specific
- * class of problem is what DocumentReopenService exists for; nobody,
- * including Director/IT, gets a silent path around it through this controller.
+ * FROM-status check (e.g. "must be draft", or convert()'s "must be
+ * accepted") never even runs for them. Without an independent guard here,
+ * they could silently re-trigger a transition on a quotation that's already
+ * past it — most seriously, void an already-converted quotation, or convert
+ * a quotation that was never accepted. That specific class of problem is
+ * what DocumentReopenService exists for; nobody, including Director/IT,
+ * gets a silent path around it through this controller.
  */
 class QuotationController extends Controller
 {
@@ -122,6 +130,60 @@ class QuotationController extends Controller
         $this->transition($quotation, 'voided', ['voided_reason' => $validated['reason']]);
 
         return back();
+    }
+
+    /**
+     * M2 Spec step 7, the seam into M3. Creates the ProformaInvoice (and
+     * copies line items across) from an accepted Quotation, then transitions
+     * the Quotation to 'converted'. is_vat_exempt carries over unchanged —
+     * confirmed via test, per the spec's explicit instruction to verify this.
+     */
+    public function convert(Quotation $quotation): RedirectResponse
+    {
+        $this->ensureStatus($quotation, 'accepted');
+        $this->authorize('convert', [ProformaInvoice::class, $quotation]);
+
+        $proformaInvoice = DB::transaction(function () use ($quotation) {
+            $invoiceDate = now();
+
+            $proformaInvoice = ProformaInvoice::create([
+                'doc_number' => app(DocumentNumberService::class)->next($quotation->branch, 'PF'),
+                'quotation_id' => $quotation->id,
+                'branch_id' => $quotation->branch_id,
+                'client_id' => $quotation->client_id,
+                'created_by' => auth()->id(),
+                'invoice_date' => $invoiceDate->toDateString(),
+                'validity_days' => $quotation->validity_days,
+                'expiration_date' => $invoiceDate->copy()->addDays($quotation->validity_days)->toDateString(),
+                'is_vat_exempt' => $quotation->is_vat_exempt,
+                'status' => 'draft',
+            ]);
+
+            foreach ($quotation->lineItems as $line) {
+                $proformaInvoice->lineItems()->create([
+                    'product_id' => $line->product_id,
+                    'item_no' => $line->item_no,
+                    'model' => $line->model,
+                    'description' => $line->description,
+                    'unit_price_incl_vat' => $line->unit_price_incl_vat,
+                    'quantity' => $line->quantity,
+                ]);
+            }
+
+            $this->transition($quotation, 'converted');
+
+            return $proformaInvoice;
+        });
+
+        AuditLog::create([
+            'user_id' => auth()->id(),
+            'action' => 'created',
+            'document_type' => 'proforma_invoice',
+            'document_id' => $proformaInvoice->id,
+            'meta' => ['source_quotation_id' => $quotation->id],
+        ]);
+
+        return redirect()->route('quotations.show', $quotation);
     }
 
     private function ensureStatus(Quotation $quotation, string $expected): void
