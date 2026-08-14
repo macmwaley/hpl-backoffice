@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\Sortable;
 use App\Models\Branch;
 use App\Models\DeliveryNote;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -20,7 +21,7 @@ use Livewire\WithPagination;
  */
 class DeliveryNotesIndex extends Component
 {
-    use WithPagination;
+    use Sortable, WithPagination;
 
     public string $search = '';
 
@@ -31,6 +32,9 @@ class DeliveryNotesIndex extends Component
     public function mount(): void
     {
         Gate::authorize('viewAny', DeliveryNote::class);
+
+        // Matches the previous hardcoded ->latest('issue_date').
+        $this->sortField = 'issue_date';
     }
 
     public function updatingSearch(): void
@@ -52,6 +56,22 @@ class DeliveryNotesIndex extends Component
     public function branches(): Collection
     {
         return Branch::query()->orderBy('code')->get();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function sortOptions(): array
+    {
+        return [
+            'issue_date:desc' => 'Date (Newest first)',
+            'issue_date:asc' => 'Date (Oldest first)',
+            'doc_number:asc' => 'Number (A–Z)',
+            'doc_number:desc' => 'Number (Z–A)',
+            'client:asc' => 'Client (A–Z)',
+            'client:desc' => 'Client (Z–A)',
+            'status:asc' => 'Status (A–Z)',
+        ];
     }
 
     private function deliveryNotes(): LengthAwarePaginator
@@ -85,8 +105,9 @@ class DeliveryNotesIndex extends Component
             $query->where('branch_id', $this->branchFilter);
         }
 
+        $query = $this->applySort($query, ['doc_number', 'issue_date', 'status']);
+
         return $query->with(['client', 'branch', 'issuedBy'])
-            ->latest('issue_date')
             ->paginate(20);
     }
 

@@ -31,7 +31,7 @@ class DatabaseSeeder extends Seeder
         $rivers = Branch::firstOrCreate(['code' => '2RV'], [
             'name' => 'Two Rivers Mall Branch',
             'address' => 'Two Rivers Mall, 2nd Floor',
-            'phone' => '+254 790 039732',
+            'phone' => '+254 768 477834',
             'paybill' => '577108',
         ]);
 

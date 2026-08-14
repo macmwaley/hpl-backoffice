@@ -169,4 +169,68 @@ class ProformaInvoicesIndexTest extends TestCase
         Livewire::actingAs($manager)->test(ProformaInvoicesIndex::class)
             ->assertDontSeeHtml('wire:model.live="branchFilter"');
     }
+
+    // --- Sorting (App\Livewire\Concerns\Sortable) — mirrors QuotationsIndexTest ---
+
+    public function test_default_sort_is_newest_invoice_date_first(): void
+    {
+        $user = User::factory()->director()->create();
+        $older = ProformaInvoice::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'invoice_date' => '2026-01-01']);
+        $newer = ProformaInvoice::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'invoice_date' => '2026-06-01']);
+
+        Livewire::actingAs($user)
+            ->test(ProformaInvoicesIndex::class)
+            ->assertSeeInOrder([$newer->doc_number, $older->doc_number]);
+    }
+
+    public function test_clicking_the_same_field_again_toggles_direction(): void
+    {
+        $user = User::factory()->director()->create();
+        $older = ProformaInvoice::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'invoice_date' => '2026-01-01']);
+        $newer = ProformaInvoice::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'invoice_date' => '2026-06-01']);
+
+        Livewire::actingAs($user)
+            ->test(ProformaInvoicesIndex::class)
+            ->call('sortBy', 'invoice_date')
+            ->assertSeeInOrder([$older->doc_number, $newer->doc_number]);
+    }
+
+    /** The join path — client_id doesn't reflect alphabetical client-name order. */
+    public function test_sort_by_client_name_joins_correctly(): void
+    {
+        $user = User::factory()->director()->create();
+        $acme = Client::factory()->create(['name' => 'Acme Traders']);
+        $zeta = Client::factory()->create(['name' => 'Zeta Corp']);
+        $acmeInvoice = ProformaInvoice::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $acme->id]);
+        $zetaInvoice = ProformaInvoice::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $zeta->id]);
+
+        Livewire::actingAs($user)
+            ->test(ProformaInvoicesIndex::class)
+            ->call('sortBy', 'client')
+            ->assertSeeInOrder([$acmeInvoice->doc_number, $zetaInvoice->doc_number]);
+    }
+
+    public function test_sort_by_option_sets_field_and_direction_from_the_mobile_dropdown(): void
+    {
+        $user = User::factory()->director()->create();
+        $a = ProformaInvoice::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'doc_number' => 'HWP-CBD-PF-01-0826']);
+        $b = ProformaInvoice::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'doc_number' => 'HWP-CBD-PF-02-0826']);
+
+        Livewire::actingAs($user)
+            ->test(ProformaInvoicesIndex::class)
+            ->call('sortByOption', 'doc_number:desc')
+            ->assertSeeInOrder([$b->doc_number, $a->doc_number]);
+    }
+
+    /** Same regression pin as QuotationsIndexTest — asserts the rendered markup, not just the method logic. */
+    public function test_mobile_sort_dropdown_actually_renders(): void
+    {
+        $user = User::factory()->director()->create();
+
+        Livewire::actingAs($user)
+            ->test(ProformaInvoicesIndex::class)
+            ->assertDontSee('<x-sort-select', false)
+            ->assertSeeHtml('aria-label="Sort by"')
+            ->assertSeeHtml('wire:change="sortByOption($event.target.value)"');
+    }
 }

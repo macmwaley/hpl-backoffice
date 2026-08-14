@@ -178,4 +178,120 @@ class QuotationsIndexTest extends TestCase
         Livewire::actingAs($manager)->test(QuotationsIndex::class)
             ->assertDontSeeHtml('wire:model.live="branchFilter"');
     }
+
+    // --- Sorting (App\Livewire\Concerns\Sortable), shared by all three document indexes ---
+
+    public function test_default_sort_is_newest_quote_date_first(): void
+    {
+        $user = User::factory()->director()->create();
+        $older = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'quote_date' => '2026-01-01']);
+        $newer = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'quote_date' => '2026-06-01']);
+
+        Livewire::actingAs($user)
+            ->test(QuotationsIndex::class)
+            ->assertSeeInOrder([$newer->doc_number, $older->doc_number]);
+    }
+
+    public function test_clicking_the_same_field_again_toggles_direction(): void
+    {
+        $user = User::factory()->director()->create();
+        $older = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'quote_date' => '2026-01-01']);
+        $newer = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'quote_date' => '2026-06-01']);
+
+        $component = Livewire::actingAs($user)->test(QuotationsIndex::class);
+
+        // Same field as the default sort (quote_date) — first click flips
+        // to ascending (oldest first), the opposite of the desc default.
+        $component->call('sortBy', 'quote_date')
+            ->assertSeeInOrder([$older->doc_number, $newer->doc_number]);
+
+        // Clicking it again flips back.
+        $component->call('sortBy', 'quote_date')
+            ->assertSeeInOrder([$newer->doc_number, $older->doc_number]);
+    }
+
+    public function test_sort_by_doc_number_ascending(): void
+    {
+        $user = User::factory()->director()->create();
+        $a = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'doc_number' => 'HWP-CBD-QT-01-0826']);
+        $b = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'doc_number' => 'HWP-CBD-QT-02-0826']);
+
+        Livewire::actingAs($user)
+            ->test(QuotationsIndex::class)
+            ->call('sortBy', 'doc_number')
+            ->assertSeeInOrder([$a->doc_number, $b->doc_number]);
+    }
+
+    /**
+     * The one sort field that isn't a native column on the quotations
+     * table — client_id doesn't reflect alphabetical client-name order, so
+     * this exercises applySort()'s join path specifically.
+     */
+    public function test_sort_by_client_name_joins_correctly(): void
+    {
+        $user = User::factory()->director()->create();
+        $acme = Client::factory()->create(['name' => 'Acme Traders']);
+        $zeta = Client::factory()->create(['name' => 'Zeta Corp']);
+        $acmeQuotation = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $acme->id]);
+        $zetaQuotation = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $zeta->id]);
+
+        Livewire::actingAs($user)
+            ->test(QuotationsIndex::class)
+            ->call('sortBy', 'client')
+            ->assertSeeInOrder([$acmeQuotation->doc_number, $zetaQuotation->doc_number]);
+    }
+
+    public function test_sort_by_option_sets_field_and_direction_from_the_mobile_dropdown(): void
+    {
+        $user = User::factory()->director()->create();
+        $a = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'doc_number' => 'HWP-CBD-QT-01-0826']);
+        $b = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'doc_number' => 'HWP-CBD-QT-02-0826']);
+
+        Livewire::actingAs($user)
+            ->test(QuotationsIndex::class)
+            ->call('sortByOption', 'doc_number:desc')
+            ->assertSeeInOrder([$b->doc_number, $a->doc_number]);
+    }
+
+    /** Sorting must compose with the existing scoping/search/filter chain, not replace or bypass it. */
+    public function test_sorting_composes_with_the_status_filter_and_existing_scoping(): void
+    {
+        $salesA = User::factory()->salesStaff($this->cbd)->create();
+        $salesB = User::factory()->salesStaff($this->cbd)->create();
+
+        $ownDraft = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'created_by' => $salesA->id, 'status' => 'draft', 'doc_number' => 'HWP-CBD-QT-01-0826']);
+        $ownSent = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'created_by' => $salesA->id, 'status' => 'sent', 'doc_number' => 'HWP-CBD-QT-02-0826']);
+        $colleagueDraft = Quotation::factory()->create(['branch_id' => $this->cbd->id, 'client_id' => $this->client->id, 'created_by' => $salesB->id, 'status' => 'draft', 'doc_number' => 'HWP-CBD-QT-03-0826']);
+
+        $response = Livewire::actingAs($salesA)
+            ->test(QuotationsIndex::class)
+            ->set('statusFilter', 'draft')
+            ->call('sortBy', 'doc_number');
+
+        // Status filter still narrows to draft, scoping still excludes the
+        // colleague's quotation, and the surviving row is sorted correctly.
+        $response->assertSee($ownDraft->doc_number);
+        $response->assertDontSee($ownSent->doc_number);
+        $response->assertDontSee($colleagueDraft->doc_number);
+    }
+
+    /**
+     * Asserts the actual rendered markup, not just that sortByOption()
+     * works when called directly on the component — a real regression
+     * (nested-quote escaping in the Blade attribute confused the component
+     * tag parser) left <x-sort-select> uncompiled, emitting the literal
+     * tag as text with no working control at all, while every method-level
+     * test above still passed since none of them touch the view. Caught
+     * only via a live-rendered visual check, not this suite — this pins it.
+     */
+    public function test_mobile_sort_dropdown_actually_renders(): void
+    {
+        $user = User::factory()->director()->create();
+
+        Livewire::actingAs($user)
+            ->test(QuotationsIndex::class)
+            ->assertDontSee('<x-sort-select', false)
+            ->assertSeeHtml('aria-label="Sort by"')
+            ->assertSeeHtml('wire:change="sortByOption($event.target.value)"');
+    }
 }

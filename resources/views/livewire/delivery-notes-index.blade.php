@@ -32,6 +32,8 @@
                 @endforeach
             </select>
         @endif
+
+        <x-sort-select :options="$this->sortOptions()" :current="$sortField.':'.$sortDirection" />
     </div>
 
     {{-- Mobile-first standard: stacked cards below sm:, same pattern as quotations-index/proforma-invoices-index. --}}
@@ -63,12 +65,12 @@
         <table class="w-full text-sm">
             <thead class="bg-gray-50 text-left text-gray-500">
                 <tr>
-                    <th class="px-4 py-2">Number</th>
-                    <th class="px-4 py-2">Client</th>
+                    <x-sortable-header field="doc_number" label="Number" :sort-field="$sortField" :sort-direction="$sortDirection" />
+                    <x-sortable-header field="client" label="Client" :sort-field="$sortField" :sort-direction="$sortDirection" />
                     <th class="px-4 py-2">Branch</th>
                     <th class="px-4 py-2">Issued by</th>
-                    <th class="px-4 py-2">Date</th>
-                    <th class="px-4 py-2">Status</th>
+                    <x-sortable-header field="issue_date" label="Date" :sort-field="$sortField" :sort-direction="$sortDirection" />
+                    <x-sortable-header field="status" label="Status" :sort-field="$sortField" :sort-direction="$sortDirection" />
                 </tr>
             </thead>
             <tbody class="divide-y">

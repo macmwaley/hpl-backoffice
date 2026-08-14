@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\Sortable;
 use App\Models\Branch;
 use App\Models\ProformaInvoice;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -23,7 +24,7 @@ use Livewire\WithPagination;
  */
 class ProformaInvoicesIndex extends Component
 {
-    use WithPagination;
+    use Sortable, WithPagination;
 
     public string $search = '';
 
@@ -34,6 +35,9 @@ class ProformaInvoicesIndex extends Component
     public function mount(): void
     {
         Gate::authorize('viewAny', ProformaInvoice::class);
+
+        // Matches the previous hardcoded ->latest('invoice_date').
+        $this->sortField = 'invoice_date';
     }
 
     public function updatingSearch(): void
@@ -55,6 +59,22 @@ class ProformaInvoicesIndex extends Component
     public function branches(): Collection
     {
         return Branch::query()->orderBy('code')->get();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function sortOptions(): array
+    {
+        return [
+            'invoice_date:desc' => 'Date (Newest first)',
+            'invoice_date:asc' => 'Date (Oldest first)',
+            'doc_number:asc' => 'Number (A–Z)',
+            'doc_number:desc' => 'Number (Z–A)',
+            'client:asc' => 'Client (A–Z)',
+            'client:desc' => 'Client (Z–A)',
+            'status:asc' => 'Status (A–Z)',
+        ];
     }
 
     private function proformaInvoices(): LengthAwarePaginator
@@ -89,8 +109,9 @@ class ProformaInvoicesIndex extends Component
             $query->where('branch_id', $this->branchFilter);
         }
 
+        $query = $this->applySort($query, ['doc_number', 'invoice_date', 'status']);
+
         return $query->with(['client', 'branch', 'creator'])
-            ->latest('invoice_date')
             ->paginate(20);
     }
 
