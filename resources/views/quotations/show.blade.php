@@ -95,7 +95,7 @@
         </div>
 
         @if ($quotation->status === 'converted' && $quotation->proformaInvoice)
-            <p class="text-sm text-gray-600">Converted to Pro Forma <span class="font-medium">{{ $quotation->proformaInvoice->doc_number }}</span>.</p>
+            <p class="text-sm text-gray-600">Converted to Pro Forma <a href="{{ route('proforma-invoices.show', $quotation->proformaInvoice) }}" class="font-medium text-brand-600 underline">{{ $quotation->proformaInvoice->doc_number }}</a>.</p>
         @endif
 
         <table class="w-full text-sm">

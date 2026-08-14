@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ProformaInvoiceController;
 use App\Http\Controllers\QuotationController;
 use App\Models\Quotation;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +41,12 @@ Route::middleware('auth')->group(function () {
     // M2 Spec step 7 — the seam into M3. No Pro Forma show/pdf/status routes
     // here; this creates the record and hands off, nothing more.
     Route::post('/quotations/{quotation}/convert', [QuotationController::class, 'convert'])->name('quotations.convert');
+
+    // Minimal Pro Forma slice: view + print only, mirroring the Quotation
+    // show/pdf routes above. No index and no status-transition routes yet
+    // — see ProformaInvoiceController's docblock.
+    Route::get('/proforma-invoices/{proformaInvoice}', [ProformaInvoiceController::class, 'show'])->name('proforma-invoices.show');
+    Route::get('/proforma-invoices/{proformaInvoice}/pdf', [ProformaInvoiceController::class, 'pdf'])->name('proforma-invoices.pdf');
 });
 
 require __DIR__.'/auth.php';
