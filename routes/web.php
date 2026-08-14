@@ -4,6 +4,7 @@ use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProformaInvoiceController;
 use App\Http\Controllers\QuotationController;
+use App\Http\Controllers\UserController;
 use App\Models\Quotation;
 use Illuminate\Support\Facades\Route;
 
@@ -47,6 +48,17 @@ Route::middleware('auth')->group(function () {
     // — see ProformaInvoiceController's docblock.
     Route::get('/proforma-invoices/{proformaInvoice}', [ProformaInvoiceController::class, 'show'])->name('proforma-invoices.show');
     Route::get('/proforma-invoices/{proformaInvoice}/pdf', [ProformaInvoiceController::class, 'pdf'])->name('proforma-invoices.pdf');
+
+    // User Management — the only way to create a staff account before this
+    // was seeder/tinker. /users/create must stay registered before
+    // /users/{user}/edit for the same reason as /quotations/create above.
+    Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
+    Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
+    Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+    Route::post('/users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+    Route::post('/users/{user}/reactivate', [UserController::class, 'reactivate'])->name('users.reactivate');
 });
 
 require __DIR__.'/auth.php';

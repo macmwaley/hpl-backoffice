@@ -20,6 +20,24 @@ class User extends Authenticatable
     use HasFactory, HasUuids, Notifiable;
 
     /**
+     * Single source of truth for the role enum — shared by UserController
+     * (assignableRoles(), validation) and users/create|edit.blade.php's role
+     * dropdown, so the list can't drift from the users table's enum column.
+     *
+     * @var list<string>
+     */
+    public const ROLES = ['director', 'it_officer', 'branch_manager', 'sales_staff', 'storekeeper'];
+
+    /**
+     * Roles that carry both-branch scope — branch_id is null for these,
+     * required for every other role. Shared by UserController's validation
+     * and the create/edit forms' branch field.
+     *
+     * @var list<string>
+     */
+    public const BRANCHLESS_ROLES = ['director', 'it_officer'];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
