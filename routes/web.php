@@ -3,6 +3,7 @@
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryNoteController;
+use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProformaInvoiceController;
 use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\UserController;
@@ -76,6 +77,18 @@ Route::middleware('auth')->group(function () {
     Route::post('/delivery-notes/{deliveryNote}/issued', [DeliveryNoteController::class, 'issued'])->name('delivery-notes.issued');
     Route::post('/delivery-notes/{deliveryNote}/void', [DeliveryNoteController::class, 'void'])->name('delivery-notes.void');
     Route::get('/delivery-notes/{deliveryNote}/pdf', [DeliveryNoteController::class, 'pdf'])->name('delivery-notes.pdf');
+
+    // Product Catalogue Management — the one gap the cross-cutting QA
+    // sweep found. /products/create must stay registered before
+    // /products/{product}/edit for the same reason as /quotations/create
+    // above.
+    Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+    Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
+    Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+    Route::get('/products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
+    Route::put('/products/{product}', [ProductController::class, 'update'])->name('products.update');
+    Route::post('/products/{product}/deactivate', [ProductController::class, 'deactivate'])->name('products.deactivate');
+    Route::post('/products/{product}/reactivate', [ProductController::class, 'reactivate'])->name('products.reactivate');
 });
 
 require __DIR__.'/auth.php';

@@ -570,4 +570,25 @@ class QuotationFormTest extends TestCase
             ->assertSet('lineItems.0.discount_type', 'percentage')
             ->assertSet('lineItems.0.discount_value', 10.0);
     }
+
+    /**
+     * Confirmed (not assumed) during the Product Catalogue QA pass:
+     * productResultsFor() already filters where('active', true) — this
+     * pins that behavior as a regression test now that deactivating a
+     * product is actually reachable through the UI (ProductController),
+     * not just a theoretical DB state.
+     */
+    public function test_product_search_excludes_inactive_products(): void
+    {
+        $user = User::factory()->salesStaff($this->cbd)->create();
+        $active = Product::factory()->create(['name' => 'Active Widget', 'active' => true]);
+        $inactive = Product::factory()->create(['name' => 'Discontinued Widget', 'active' => false]);
+
+        $response = Livewire::actingAs($user)
+            ->test(QuotationForm::class)
+            ->set('lineItems.0.product_search', 'Widget');
+
+        $response->assertSee($active->name);
+        $response->assertDontSee($inactive->name);
+    }
 }

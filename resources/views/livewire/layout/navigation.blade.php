@@ -46,6 +46,12 @@ new class extends Component
                         {{ __('Delivery Notes') }}
                     </x-nav-link>
 
+                    @can('viewAny', App\Models\Product::class)
+                        <x-nav-link :href="route('products.index')" :active="request()->routeIs('products.*')" wire:navigate>
+                            {{ __('Catalogue') }}
+                        </x-nav-link>
+                    @endcan
+
                     @can('viewAny', App\Models\User::class)
                         <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')" wire:navigate>
                             {{ __('Users') }}
@@ -110,6 +116,12 @@ new class extends Component
             <x-responsive-nav-link :href="route('delivery-notes.index')" :active="request()->routeIs('delivery-notes.*')" wire:navigate>
                 {{ __('Delivery Notes') }}
             </x-responsive-nav-link>
+
+            @can('viewAny', App\Models\Product::class)
+                <x-responsive-nav-link :href="route('products.index')" :active="request()->routeIs('products.*')" wire:navigate>
+                    {{ __('Catalogue') }}
+                </x-responsive-nav-link>
+            @endcan
 
             @can('viewAny', App\Models\User::class)
                 <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')" wire:navigate>

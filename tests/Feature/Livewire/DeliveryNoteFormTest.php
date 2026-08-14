@@ -297,4 +297,19 @@ class DeliveryNoteFormTest extends TestCase
             ->test(DeliveryNoteForm::class)
             ->assertSet('lineItems.0.description', '');
     }
+
+    /** Same confirmed-not-assumed check as QuotationFormTest, against this form's own product search. */
+    public function test_product_search_excludes_inactive_products(): void
+    {
+        $user = User::factory()->storekeeper($this->cbd)->create();
+        $active = Product::factory()->create(['name' => 'Active Widget', 'active' => true, 'is_service' => false]);
+        $inactive = Product::factory()->create(['name' => 'Discontinued Widget', 'active' => false, 'is_service' => false]);
+
+        $response = Livewire::actingAs($user)
+            ->test(DeliveryNoteForm::class)
+            ->set('lineItems.0.product_search', 'Widget');
+
+        $response->assertSee($active->name);
+        $response->assertDontSee($inactive->name);
+    }
 }

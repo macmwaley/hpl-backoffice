@@ -39,6 +39,14 @@
                     <a href="{{ route('delivery-notes.index') }}" class="min-h-[44px] flex items-center justify-center rounded-md border border-gray-300 px-4 py-2 text-sm font-medium">
                         View Delivery Notes
                     </a>
+                    @can('create', App\Models\Product::class)
+                        <a href="{{ route('products.create') }}" class="min-h-[44px] flex items-center justify-center rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white">
+                            New Product
+                        </a>
+                    @endcan
+                    <a href="{{ route('products.index') }}" class="min-h-[44px] flex items-center justify-center rounded-md border border-gray-300 px-4 py-2 text-sm font-medium">
+                        View Product Catalogue
+                    </a>
                 </div>
             </div>
         </div>
