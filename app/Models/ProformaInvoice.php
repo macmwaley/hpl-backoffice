@@ -12,6 +12,17 @@ class ProformaInvoice extends Model
 {
     use HasFactory, HasUuids;
 
+    /**
+     * Single source of truth for "terminal" — shared by
+     * ProformaInvoiceController (ensureNotTerminal(), the void() guard),
+     * ProformaInvoicePolicy::void(), and proforma_invoices/show.blade.php
+     * (button-visibility), same pattern as Quotation::TERMINAL_STATUSES so
+     * the list can't drift between them.
+     *
+     * @var list<string>
+     */
+    public const TERMINAL_STATUSES = ['expired', 'voided', 'fulfilled'];
+
     protected $fillable = [
         'doc_number', 'quotation_id', 'branch_id', 'client_id', 'care_of', 'created_by',
         'invoice_date', 'validity_days', 'expiration_date', 'is_vat_exempt', 'status', 'voided_reason', 'terms', 'reopen_reason',

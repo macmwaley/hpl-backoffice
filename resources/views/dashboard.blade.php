@@ -19,14 +19,17 @@
             </div>
 
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 flex gap-2">
+                <div class="p-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                     @can('create', App\Models\Quotation::class)
-                        <a href="{{ route('quotations.create') }}" class="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white">
+                        <a href="{{ route('quotations.create') }}" class="min-h-[44px] flex items-center justify-center rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white">
                             New Quotation
                         </a>
                     @endcan
-                    <a href="{{ route('quotations.index') }}" class="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium">
+                    <a href="{{ route('quotations.index') }}" class="min-h-[44px] flex items-center justify-center rounded-md border border-gray-300 px-4 py-2 text-sm font-medium">
                         View Quotations
+                    </a>
+                    <a href="{{ route('proforma-invoices.index') }}" class="min-h-[44px] flex items-center justify-center rounded-md border border-gray-300 px-4 py-2 text-sm font-medium">
+                        View Pro Formas
                     </a>
                 </div>
             </div>

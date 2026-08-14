@@ -8,13 +8,6 @@ use App\Models\User;
 
 class ProformaInvoicePolicy
 {
-    /**
-     * Statuses a Pro Forma can never leave via void() — only
-     * DocumentReopenService's reason-required, distinctly-audited override
-     * can touch a document in one of these.
-     */
-    private const TERMINAL_STATUSES = ['expired', 'voided', 'fulfilled'];
-
     public function viewAny(User $user): bool
     {
         return true; // all roles can list; scoping happens in the query, not here
@@ -49,18 +42,35 @@ class ProformaInvoicePolicy
     }
 
     /**
+     * draft → sent, matching QuotationPolicy::accept()/reject()'s pattern:
+     * an explicit FROM-status check plus view(), not a reuse of update()
+     * (which allows both 'draft' and 'sent' for editability — broader than
+     * what "may this be sent right now" actually means).
+     */
+    public function send(User $user, ProformaInvoice $proformaInvoice): bool
+    {
+        return $proformaInvoice->status === 'draft' && $this->view($user, $proformaInvoice);
+    }
+
+    /**
+     * sent → fulfilled. Same explicit-FROM-status pattern as send() above.
+     */
+    public function fulfilled(User $user, ProformaInvoice $proformaInvoice): bool
+    {
+        return $proformaInvoice->status === 'sent' && $this->view($user, $proformaInvoice);
+    }
+
+    /**
      * "any non-terminal status → voided", matching QuotationPolicy::void().
-     * NOTE for whoever builds the Pro Forma controller (M3): this alone
-     * isn't sufficient — Gate::before bypasses this check entirely for
-     * Director/IT Officer, since it never even calls this method for them.
-     * The controller needs its own independent status guard ahead of
-     * authorize(), same as QuotationController::ensureNotTerminal(), or a
-     * Director could silently re-void an already-fulfilled Pro Forma through
-     * this endpoint.
+     * This alone isn't sufficient on its own — Gate::before bypasses this
+     * check entirely for Director/IT Officer, since it never even calls
+     * this method for them. ProformaInvoiceController's ensureNotTerminal()
+     * (and ensureStatus() for send()/fulfilled() above) is the independent
+     * guard that closes that gap, same as QuotationController's.
      */
     public function void(User $user, ProformaInvoice $proformaInvoice): bool
     {
-        return ! in_array($proformaInvoice->status, self::TERMINAL_STATUSES, true) && $this->view($user, $proformaInvoice);
+        return ! in_array($proformaInvoice->status, ProformaInvoice::TERMINAL_STATUSES, true) && $this->view($user, $proformaInvoice);
     }
 
     /**

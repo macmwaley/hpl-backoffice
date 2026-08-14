@@ -43,10 +43,15 @@ Route::middleware('auth')->group(function () {
     // here; this creates the record and hands off, nothing more.
     Route::post('/quotations/{quotation}/convert', [QuotationController::class, 'convert'])->name('quotations.convert');
 
-    // Minimal Pro Forma slice: view + print only, mirroring the Quotation
-    // show/pdf routes above. No index and no status-transition routes yet
-    // — see ProformaInvoiceController's docblock.
+    // Pro Forma lifecycle: view/print plus the status-transition endpoints
+    // that complete it, mirroring the Quotation routes above exactly.
+    // Page-hosting only — App\Livewire\ProformaInvoicesIndex handles its
+    // own query-scoping/search/filters, same precedent as quotations.index.
+    Route::get('/proforma-invoices', [ProformaInvoiceController::class, 'index'])->name('proforma-invoices.index');
     Route::get('/proforma-invoices/{proformaInvoice}', [ProformaInvoiceController::class, 'show'])->name('proforma-invoices.show');
+    Route::post('/proforma-invoices/{proformaInvoice}/send', [ProformaInvoiceController::class, 'send'])->name('proforma-invoices.send');
+    Route::post('/proforma-invoices/{proformaInvoice}/fulfilled', [ProformaInvoiceController::class, 'fulfilled'])->name('proforma-invoices.fulfilled');
+    Route::post('/proforma-invoices/{proformaInvoice}/void', [ProformaInvoiceController::class, 'void'])->name('proforma-invoices.void');
     Route::get('/proforma-invoices/{proformaInvoice}/pdf', [ProformaInvoiceController::class, 'pdf'])->name('proforma-invoices.pdf');
 
     // User Management — the only way to create a staff account before this

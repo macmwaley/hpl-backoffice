@@ -34,6 +34,14 @@ new class extends Component
                         {{ __('Dashboard') }}
                     </x-nav-link>
 
+                    <x-nav-link :href="route('quotations.index')" :active="request()->routeIs('quotations.*')" wire:navigate>
+                        {{ __('Quotations') }}
+                    </x-nav-link>
+
+                    <x-nav-link :href="route('proforma-invoices.index')" :active="request()->routeIs('proforma-invoices.*')" wire:navigate>
+                        {{ __('Pro Formas') }}
+                    </x-nav-link>
+
                     @can('viewAny', App\Models\User::class)
                         <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')" wire:navigate>
                             {{ __('Users') }}
@@ -85,6 +93,14 @@ new class extends Component
         <div class="pt-2 pb-3 space-y-1">
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
                 {{ __('Dashboard') }}
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link :href="route('quotations.index')" :active="request()->routeIs('quotations.*')" wire:navigate>
+                {{ __('Quotations') }}
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link :href="route('proforma-invoices.index')" :active="request()->routeIs('proforma-invoices.*')" wire:navigate>
+                {{ __('Pro Formas') }}
             </x-responsive-nav-link>
 
             @can('viewAny', App\Models\User::class)
