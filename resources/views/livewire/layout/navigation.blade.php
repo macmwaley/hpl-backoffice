@@ -42,6 +42,10 @@ new class extends Component
                         {{ __('Pro Formas') }}
                     </x-nav-link>
 
+                    <x-nav-link :href="route('delivery-notes.index')" :active="request()->routeIs('delivery-notes.*')" wire:navigate>
+                        {{ __('Delivery Notes') }}
+                    </x-nav-link>
+
                     @can('viewAny', App\Models\User::class)
                         <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')" wire:navigate>
                             {{ __('Users') }}
@@ -101,6 +105,10 @@ new class extends Component
 
             <x-responsive-nav-link :href="route('proforma-invoices.index')" :active="request()->routeIs('proforma-invoices.*')" wire:navigate>
                 {{ __('Pro Formas') }}
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link :href="route('delivery-notes.index')" :active="request()->routeIs('delivery-notes.*')" wire:navigate>
+                {{ __('Delivery Notes') }}
             </x-responsive-nav-link>
 
             @can('viewAny', App\Models\User::class)

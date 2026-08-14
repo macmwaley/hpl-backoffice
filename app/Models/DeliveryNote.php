@@ -12,6 +12,17 @@ class DeliveryNote extends Model
 {
     use HasFactory, HasUuids;
 
+    /**
+     * Single source of truth for "terminal" — shared by
+     * DeliveryNoteController (ensureNotTerminal(), the void() guard),
+     * DeliveryNotePolicy::void(), and delivery_notes/show.blade.php
+     * (button-visibility), same pattern as Quotation/ProformaInvoice.
+     * 'draft' and 'issued' are both non-terminal — only 'voided' is.
+     *
+     * @var list<string>
+     */
+    public const TERMINAL_STATUSES = ['voided'];
+
     protected $fillable = [
         'doc_number', 'proforma_invoice_id', 'branch_id', 'client_id', 'issued_by',
         'received_by_name', 'issue_date', 'status', 'reopen_reason',

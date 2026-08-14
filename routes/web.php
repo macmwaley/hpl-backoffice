@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeliveryNoteController;
 use App\Http\Controllers\ProformaInvoiceController;
 use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\UserController;
@@ -64,6 +65,17 @@ Route::middleware('auth')->group(function () {
     Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::post('/users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
     Route::post('/users/{user}/reactivate', [UserController::class, 'reactivate'])->name('users.reactivate');
+
+    // Delivery Note / Goods Issued — the last document type in the backlog.
+    // /delivery-notes/create must stay registered before
+    // /delivery-notes/{deliveryNote} for the same reason as
+    // /quotations/create above.
+    Route::get('/delivery-notes', [DeliveryNoteController::class, 'index'])->name('delivery-notes.index');
+    Route::get('/delivery-notes/create', [DeliveryNoteController::class, 'create'])->name('delivery-notes.create');
+    Route::get('/delivery-notes/{deliveryNote}', [DeliveryNoteController::class, 'show'])->name('delivery-notes.show');
+    Route::post('/delivery-notes/{deliveryNote}/issued', [DeliveryNoteController::class, 'issued'])->name('delivery-notes.issued');
+    Route::post('/delivery-notes/{deliveryNote}/void', [DeliveryNoteController::class, 'void'])->name('delivery-notes.void');
+    Route::get('/delivery-notes/{deliveryNote}/pdf', [DeliveryNoteController::class, 'pdf'])->name('delivery-notes.pdf');
 });
 
 require __DIR__.'/auth.php';

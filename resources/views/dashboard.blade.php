@@ -31,6 +31,14 @@
                     <a href="{{ route('proforma-invoices.index') }}" class="min-h-[44px] flex items-center justify-center rounded-md border border-gray-300 px-4 py-2 text-sm font-medium">
                         View Pro Formas
                     </a>
+                    @can('create', App\Models\DeliveryNote::class)
+                        <a href="{{ route('delivery-notes.create') }}" class="min-h-[44px] flex items-center justify-center rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white">
+                            New Delivery Note
+                        </a>
+                    @endcan
+                    <a href="{{ route('delivery-notes.index') }}" class="min-h-[44px] flex items-center justify-center rounded-md border border-gray-300 px-4 py-2 text-sm font-medium">
+                        View Delivery Notes
+                    </a>
                 </div>
             </div>
         </div>
