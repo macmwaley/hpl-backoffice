@@ -348,5 +348,26 @@ class ProformaInvoiceControllerTest extends TestCase
         $response->assertDontSee('Mark fulfilled');
         // Terminal: void() is not valid either.
         $response->assertDontSee('Void');
+        // But this is precisely the status the "Create Delivery Note" prefill button requires.
+        $response->assertSee('Create Delivery Note');
+    }
+
+    /**
+     * The prefill button is scoped to Fulfilled only — not "any non-terminal
+     * status" like void(), and not every other status either. draft/sent/
+     * voided/expired must never show it.
+     */
+    public function test_create_delivery_note_button_only_shows_on_a_fulfilled_proforma_invoice(): void
+    {
+        $director = User::factory()->director()->create();
+
+        foreach (['draft', 'sent', 'voided', 'expired'] as $status) {
+            $proformaInvoice = $this->proformaInvoice(['status' => $status]);
+
+            $response = $this->actingAs($director)->get(route('proforma-invoices.show', $proformaInvoice));
+
+            $response->assertOk();
+            $response->assertDontSee('Create Delivery Note');
+        }
     }
 }

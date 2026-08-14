@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\DeliveryNote;
+use App\Models\ProformaInvoice;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdf;
 use Illuminate\Http\RedirectResponse;
@@ -44,11 +45,24 @@ class DeliveryNoteController extends Controller
     }
 
     /**
-     * Page-hosting only — DeliveryNoteForm::mount() authorizes itself.
+     * Page-hosting only — DeliveryNoteForm::mount() authorizes the create
+     * itself. The optional ?proforma_invoice_id= is the Pro Forma show
+     * page's "Create Delivery Note" prefill button — resolved and
+     * view()-authorized here (not left to the form) so a crafted query
+     * string can't be used to harvest another branch's Pro Forma client/
+     * line-item details into a prefilled form the requester never actually
+     * had view rights to.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('delivery_notes.create');
+        $prefillFrom = null;
+
+        if ($request->filled('proforma_invoice_id')) {
+            $prefillFrom = ProformaInvoice::findOrFail($request->query('proforma_invoice_id'));
+            $this->authorize('view', $prefillFrom);
+        }
+
+        return view('delivery_notes.create', compact('prefillFrom'));
     }
 
     public function show(DeliveryNote $deliveryNote): View

@@ -45,13 +45,43 @@ class DeliveryNoteForm extends Component
     /** @var list<array{product_id: ?string, product_search: string, description: string, quantity_issued: int}> */
     public array $lineItems = [];
 
-    public function mount(): void
+    /**
+     * $prefillFrom (already view()-authorized by the controller — see its
+     * docblock) is the Pro Forma show page's "Create Delivery Note" prefill
+     * button: client, branch, the proforma_invoice_id link, and line items
+     * (product + quantity, no pricing to carry since Delivery Note has
+     * none) all copied across. Deliberately a one-way copy, not a
+     * conversion — unlike Quote→Pro Forma, this never touches the source
+     * Pro Forma's status or blocks creating another Delivery Note from it
+     * later (a Pro Forma can legitimately have multiple, e.g. partial
+     * deliveries).
+     */
+    public function mount(?ProformaInvoice $prefillFrom = null): void
     {
         Gate::authorize('create', DeliveryNote::class);
 
         $this->issueDate = now()->toDateString();
-        $this->branchId = Auth::user()->branch_id;
-        $this->addLineItem();
+        $this->branchId = $prefillFrom?->branch_id ?? Auth::user()->branch_id;
+
+        if ($prefillFrom) {
+            $this->clientId = $prefillFrom->client_id;
+            $this->clientName = $prefillFrom->client->name;
+            $this->proformaInvoiceId = $prefillFrom->id;
+            $this->proformaInvoiceLabel = $prefillFrom->doc_number;
+
+            foreach ($prefillFrom->lineItems as $line) {
+                $this->lineItems[] = [
+                    'product_id' => $line->product_id,
+                    'product_search' => '',
+                    'description' => $line->description,
+                    'quantity_issued' => $line->quantity,
+                ];
+            }
+        }
+
+        if (empty($this->lineItems)) {
+            $this->addLineItem();
+        }
     }
 
     public function addLineItem(): void

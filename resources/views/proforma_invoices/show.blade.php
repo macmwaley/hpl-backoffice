@@ -72,6 +72,20 @@
                     </form>
                 @endcan
             @endif
+
+            {{--
+                Prefill convenience only, not an exclusive conversion —
+                unlike Quote→Pro Forma this never changes this Pro Forma's
+                status, so the button stays visible (and creating another
+                Delivery Note stays possible) for every future visit while
+                still Fulfilled, e.g. for partial/repeat deliveries against
+                the same Pro Forma.
+            --}}
+            @if ($proformaInvoice->status === 'fulfilled')
+                @can('create', App\Models\DeliveryNote::class)
+                    <a href="{{ route('delivery-notes.create', ['proforma_invoice_id' => $proformaInvoice->id]) }}" class="rounded-md bg-purple-600 px-3 py-2 text-sm font-medium text-white">Create Delivery Note</a>
+                @endcan
+            @endif
         </div>
 
         <table class="w-full text-sm">

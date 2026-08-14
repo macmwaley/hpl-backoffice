@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Client;
 use App\Models\DeliveryNote;
 use App\Models\DeliveryNoteLineItem;
+use App\Models\ProformaInvoice;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -262,5 +263,44 @@ class DeliveryNoteControllerTest extends TestCase
         $response->assertOk();
         $response->assertSee('Mark issued');
         $response->assertSee('Void');
+    }
+
+    // --- create() with ?proforma_invoice_id= (the Pro Forma show page's prefill button) ---
+
+    public function test_create_page_loads_with_a_viewable_proforma_prefill(): void
+    {
+        $user = User::factory()->storekeeper($this->cbd)->create();
+        $proforma = ProformaInvoice::factory()->create([
+            'branch_id' => $this->cbd->id,
+            'client_id' => $this->client->id,
+            'created_by' => $user->id,
+            'status' => 'fulfilled',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('delivery-notes.create', ['proforma_invoice_id' => $proforma->id]));
+
+        $response->assertOk();
+        $response->assertSee($proforma->doc_number);
+    }
+
+    /**
+     * The query string is resolved and view()-authorized by the controller,
+     * not just handed to the form — a crafted proforma_invoice_id must not
+     * leak another branch's/colleague's Pro Forma client and line-item
+     * details into a prefilled form the requester never had view rights to.
+     */
+    public function test_create_page_is_forbidden_when_prefilling_from_a_proforma_the_user_cannot_view(): void
+    {
+        $owner = User::factory()->storekeeper($this->cbd)->create();
+        $other = User::factory()->storekeeper($this->cbd)->create();
+        $proforma = ProformaInvoice::factory()->create([
+            'branch_id' => $this->cbd->id,
+            'client_id' => $this->client->id,
+            'created_by' => $owner->id,
+        ]);
+
+        $this->actingAs($other)
+            ->get(route('delivery-notes.create', ['proforma_invoice_id' => $proforma->id]))
+            ->assertForbidden();
     }
 }

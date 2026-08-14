@@ -7,6 +7,9 @@
         ]" />
 
         <h1 class="mb-4 text-xl font-semibold">New Delivery Note</h1>
-        <livewire:delivery-note-form />
+        @if ($prefillFrom)
+            <p class="mb-4 text-sm text-gray-600">Pre-filled from Pro Forma <span class="font-medium">{{ $prefillFrom->doc_number }}</span>.</p>
+        @endif
+        <livewire:delivery-note-form :prefill-from="$prefillFrom" />
     </div>
 </x-app-layout>

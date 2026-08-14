@@ -8,6 +8,7 @@ use App\Models\Client;
 use App\Models\DeliveryNote;
 use App\Models\Product;
 use App\Models\ProformaInvoice;
+use App\Models\ProformaLineItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -203,5 +204,97 @@ class DeliveryNoteFormTest extends TestCase
             ->assertHasErrors(['lineItems.0.description' => 'required']);
 
         $this->assertSame(0, DeliveryNote::query()->count());
+    }
+
+    // --- Prefill from a Fulfilled Pro Forma (client-side of the "Create Delivery Note" button) ---
+
+    public function test_prefilling_from_a_proforma_copies_client_branch_link_and_line_items(): void
+    {
+        $user = User::factory()->storekeeper($this->cbd)->create();
+        $proforma = ProformaInvoice::factory()->create([
+            'branch_id' => $this->cbd->id,
+            'client_id' => $this->client->id,
+            'status' => 'fulfilled',
+        ]);
+        $product = Product::factory()->create(['name' => 'Samsung 55" TV']);
+        ProformaLineItem::factory()->create([
+            'proforma_invoice_id' => $proforma->id,
+            'product_id' => $product->id,
+            'description' => 'Samsung 55" TV',
+            'quantity' => 4,
+        ]);
+        ProformaLineItem::factory()->create([
+            'proforma_invoice_id' => $proforma->id,
+            'product_id' => null,
+            'description' => 'Custom mount bracket',
+            'quantity' => 1,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(DeliveryNoteForm::class, ['prefillFrom' => $proforma])
+            ->assertSet('clientId', $this->client->id)
+            ->assertSet('clientName', $this->client->name)
+            ->assertSet('branchId', $this->cbd->id)
+            ->assertSet('proformaInvoiceId', $proforma->id)
+            ->assertSet('lineItems.0.product_id', $product->id)
+            ->assertSet('lineItems.0.description', 'Samsung 55" TV')
+            ->assertSet('lineItems.0.quantity_issued', 4)
+            ->assertSet('lineItems.1.product_id', null)
+            ->assertSet('lineItems.1.description', 'Custom mount bracket')
+            ->assertSet('lineItems.1.quantity_issued', 1)
+            ->call('save');
+
+        $note = DeliveryNote::query()->sole();
+        $this->assertSame($proforma->id, $note->proforma_invoice_id);
+        $this->assertSame($this->cbd->id, $note->branch_id);
+        $this->assertSame($this->client->id, $note->client_id);
+        $this->assertSame(2, $note->lineItems()->count());
+    }
+
+    /**
+     * The whole point of "prefill, not conversion": creating a Delivery
+     * Note this way must not touch the Pro Forma's status or otherwise
+     * prevent a second one — partial/repeat deliveries against the same
+     * Pro Forma are legitimate.
+     */
+    public function test_prefilling_does_not_change_the_source_proformas_status(): void
+    {
+        $user = User::factory()->storekeeper($this->cbd)->create();
+        $proforma = ProformaInvoice::factory()->create([
+            'branch_id' => $this->cbd->id,
+            'client_id' => $this->client->id,
+            'status' => 'fulfilled',
+        ]);
+        ProformaLineItem::factory()->create(['proforma_invoice_id' => $proforma->id]);
+
+        Livewire::actingAs($user)
+            ->test(DeliveryNoteForm::class, ['prefillFrom' => $proforma])
+            ->call('save');
+
+        $this->assertSame('fulfilled', $proforma->fresh()->status);
+    }
+
+    public function test_a_second_delivery_note_can_be_created_from_the_same_fulfilled_proforma(): void
+    {
+        $user = User::factory()->storekeeper($this->cbd)->create();
+        $proforma = ProformaInvoice::factory()->create([
+            'branch_id' => $this->cbd->id,
+            'client_id' => $this->client->id,
+            'status' => 'fulfilled',
+        ]);
+        ProformaLineItem::factory()->create(['proforma_invoice_id' => $proforma->id]);
+
+        Livewire::actingAs($user)->test(DeliveryNoteForm::class, ['prefillFrom' => $proforma])->call('save');
+        Livewire::actingAs($user)->test(DeliveryNoteForm::class, ['prefillFrom' => $proforma])->call('save');
+
+        $this->assertSame(2, DeliveryNote::query()->where('proforma_invoice_id', $proforma->id)->count());
+        $this->assertSame('fulfilled', $proforma->fresh()->status);
+    }
+
+    public function test_line_items_without_a_prefill_still_default_to_one_blank_row(): void
+    {
+        Livewire::actingAs(User::factory()->storekeeper($this->cbd)->create())
+            ->test(DeliveryNoteForm::class)
+            ->assertSet('lineItems.0.description', '');
     }
 }
