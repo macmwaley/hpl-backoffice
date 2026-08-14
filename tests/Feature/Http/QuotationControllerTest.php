@@ -59,6 +59,22 @@ class QuotationControllerTest extends TestCase
         $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
     }
 
+    /** Form Fixes & Discounts §3: renders successfully with a discounted line, VAT-exempt or not. */
+    public function test_pdf_renders_with_a_discounted_line_item(): void
+    {
+        $user = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation(['created_by' => $user->id, 'is_vat_exempt' => true]);
+        QuotationLineItem::factory()->create([
+            'quotation_id' => $quotation->id,
+            'unit_price_incl_vat' => 5000,
+            'discount_type' => 'percentage',
+            'discount_value' => 10,
+            'quantity' => 1,
+        ]);
+
+        $this->actingAs($user)->get(route('quotations.pdf', $quotation))->assertOk();
+    }
+
     public function test_pdf_renders_with_no_line_items(): void
     {
         $user = User::factory()->salesStaff($this->cbd)->create();
@@ -253,6 +269,68 @@ class QuotationControllerTest extends TestCase
         $this->assertSame('accepted', $quotation->fresh()->status);
     }
 
+    /**
+     * Bug fix (live LAN testing, round 4): the controller-level guards above
+     * (ensureStatus()/ensureNotTerminal()) only stop the POST from actually
+     * doing anything — they don't stop the show page's @can-gated buttons
+     * from RENDERING in the first place for Director/IT Officer, since
+     * Gate::before bypasses each policy ability's FROM-status check for
+     * those two roles exactly like it does in the controller. Confirmed via
+     * live testing: clicking "Mark accepted" on an already-accepted quote
+     * showed a raw, unstyled 403 — the button should never have been on the
+     * page. These tests assert the buttons themselves are absent, not just
+     * that the POST would fail.
+     */
+    public function test_director_does_not_see_the_accept_button_on_an_already_accepted_quotation(): void
+    {
+        $director = User::factory()->director()->create();
+        $quotation = $this->quotation(['status' => 'accepted']);
+
+        $response = $this->actingAs($director)->get(route('quotations.show', $quotation));
+
+        $response->assertOk();
+        $response->assertDontSee('Mark accepted');
+        $response->assertDontSee('Mark rejected');
+        $response->assertDontSee('Send to client');
+        // Still valid from 'accepted': convert, and void (not terminal).
+        $response->assertSee('Convert to Pro Forma');
+        $response->assertSee('Void');
+    }
+
+    public function test_it_officer_does_not_see_invalid_status_buttons_on_a_sent_quotation(): void
+    {
+        $itOfficer = User::factory()->itOfficer()->create();
+        $quotation = $this->quotation(['status' => 'sent']);
+
+        $response = $this->actingAs($itOfficer)->get(route('quotations.show', $quotation));
+
+        $response->assertOk();
+        // Already sent: send() is no longer valid.
+        $response->assertDontSee('Send to client');
+        // Not yet accepted: convert() is not valid.
+        $response->assertDontSee('Convert to Pro Forma');
+        // Valid from 'sent': accept, reject, void.
+        $response->assertSee('Mark accepted');
+        $response->assertSee('Mark rejected');
+        $response->assertSee('Void');
+    }
+
+    public function test_director_sees_no_transition_buttons_on_a_terminal_quotation(): void
+    {
+        $director = User::factory()->director()->create();
+        $quotation = $this->quotation(['status' => 'converted']);
+
+        $response = $this->actingAs($director)->get(route('quotations.show', $quotation));
+
+        $response->assertOk();
+        $response->assertDontSee('Send to client');
+        $response->assertDontSee('Mark accepted');
+        $response->assertDontSee('Mark rejected');
+        $response->assertDontSee('Convert to Pro Forma');
+        // Terminal: void() is not valid either.
+        $response->assertDontSee('Void');
+    }
+
     public function test_other_branch_manager_cannot_void_a_draft(): void
     {
         $otherManager = User::factory()->branchManager($this->rivers)->create();
@@ -334,6 +412,43 @@ class QuotationControllerTest extends TestCase
         $this->actingAs($user)->post(route('quotations.convert', $quotation));
 
         $this->assertTrue($quotation->fresh()->proformaInvoice->is_vat_exempt);
+    }
+
+    /** PDF & Branding Amendments §3/§6: carried over unchanged, same as is_vat_exempt. */
+    public function test_care_of_and_terms_carry_over_from_quotation_to_proforma(): void
+    {
+        $user = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation([
+            'created_by' => $user->id,
+            'status' => 'accepted',
+            'care_of' => 'Jane Doe, Procurement',
+            'terms' => 'Custom terms with RTGS details',
+        ]);
+        QuotationLineItem::factory()->create(['quotation_id' => $quotation->id]);
+
+        $this->actingAs($user)->post(route('quotations.convert', $quotation));
+
+        $proforma = $quotation->fresh()->proformaInvoice;
+        $this->assertSame('Jane Doe, Procurement', $proforma->care_of);
+        $this->assertSame('Custom terms with RTGS details', $proforma->terms);
+    }
+
+    /** Form Fixes & Discounts §3: discount carries over on conversion, same as is_vat_exempt/care_of/terms. */
+    public function test_discount_carries_over_from_quotation_to_proforma(): void
+    {
+        $user = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation(['created_by' => $user->id, 'status' => 'accepted']);
+        QuotationLineItem::factory()->create([
+            'quotation_id' => $quotation->id,
+            'discount_type' => 'percentage',
+            'discount_value' => 10,
+        ]);
+
+        $this->actingAs($user)->post(route('quotations.convert', $quotation));
+
+        $line = $quotation->fresh()->proformaInvoice->lineItems->sole();
+        $this->assertSame('percentage', $line->discount_type);
+        $this->assertSame('10.00', $line->discount_value);
     }
 
     public function test_cannot_convert_a_quotation_that_is_not_accepted(): void

@@ -31,7 +31,7 @@
                         <button
                             type="button"
                             wire:click="openCreateForm"
-                            class="block w-full px-3 py-2 text-left font-medium text-blue-600 hover:bg-blue-50"
+                            class="block w-full px-3 py-2 text-left font-medium text-brand-600 hover:bg-brand-50"
                         >
                             + Create new client "{{ $search }}"
                         </button>
@@ -84,7 +84,7 @@
             </div>
 
             <div class="flex gap-2">
-                <button type="submit" class="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white">Save client</button>
+                <button type="submit" class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white">Save client</button>
                 <button type="button" wire:click="cancelCreateForm" class="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700">Cancel</button>
             </div>
         </form>

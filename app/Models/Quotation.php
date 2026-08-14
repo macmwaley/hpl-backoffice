@@ -13,9 +13,19 @@ class Quotation extends Model
 {
     use HasFactory, HasUuids;
 
+    /**
+     * Single source of truth for "terminal" — shared by QuotationController
+     * (ensureNotTerminal(), the void() guard) and quotations/show.blade.php
+     * (which button-visibility this to avoid duplicating the list and
+     * having it drift between the two).
+     *
+     * @var list<string>
+     */
+    public const TERMINAL_STATUSES = ['rejected', 'expired', 'voided', 'converted'];
+
     protected $fillable = [
-        'doc_number', 'branch_id', 'client_id', 'created_by',
-        'validity_days', 'quote_date', 'is_vat_exempt', 'status', 'voided_reason', 'reopen_reason',
+        'doc_number', 'branch_id', 'client_id', 'care_of', 'created_by',
+        'validity_days', 'quote_date', 'is_vat_exempt', 'status', 'voided_reason', 'terms', 'reopen_reason',
     ];
 
     protected function casts(): array

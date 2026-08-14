@@ -18,15 +18,23 @@ class VatCalculatorTest extends TestCase
         $this->assertSame(2320.0, $result['line_total_incl_vat']);
     }
 
-    public function test_vat_exempt_line_has_no_vat_split(): void
+    /**
+     * PDF & Branding Amendments §4, a correction to earlier behavior: a
+     * VAT-exempt client pays the ex-VAT price, not the full inclusive
+     * price with the VAT column merely zeroed for display. The previous
+     * version of this test asserted line_total_incl_vat stayed 2320.0 (the
+     * full price) for an exempt line — that was the bug. An exempt client
+     * pays 2000.0 (the price with the 16% VAT portion actually dropped).
+     */
+    public function test_vat_exempt_line_charges_the_ex_vat_price(): void
     {
         $result = VatCalculator::forLine(1160.0, 2, vatExempt: true);
 
-        $this->assertSame(1160.0, $result['ex_vat_unit']);
+        $this->assertSame(1000.0, $result['ex_vat_unit']);
         $this->assertSame(0.0, $result['vat_amount_unit']);
-        $this->assertSame(2320.0, $result['line_total_excl_vat']);
+        $this->assertSame(2000.0, $result['line_total_excl_vat']);
         $this->assertSame(0.0, $result['line_total_vat']);
-        $this->assertSame(2320.0, $result['line_total_incl_vat']);
+        $this->assertSame(2000.0, $result['line_total_incl_vat']);
     }
 
     public function test_document_totals_sum_across_lines(): void
@@ -47,9 +55,9 @@ class VatCalculatorTest extends TestCase
             ['unit_price_incl_vat' => 1160.0, 'quantity' => 2],
         ], vatExempt: true);
 
-        $this->assertSame(2320.0, $totals['subtotal_excl_vat']);
+        $this->assertSame(2000.0, $totals['subtotal_excl_vat']);
         $this->assertSame(0.0, $totals['total_vat']);
-        $this->assertSame(2320.0, $totals['grand_total_incl_vat']);
+        $this->assertSame(2000.0, $totals['grand_total_incl_vat']);
     }
 
     public function test_empty_line_list_totals_to_zero(): void
@@ -81,5 +89,21 @@ class VatCalculatorTest extends TestCase
         $this->assertSame(474137.93, $result['line_total_excl_vat']);
         $this->assertSame(75862.07, $result['line_total_vat']);
         $this->assertSame(550000.0, $result['line_total_incl_vat']);
+    }
+
+    /**
+     * PDF & Branding Amendments §4's worked example, confirmed by the
+     * Director against a real generated quote: a 5,000.00 incl-VAT item
+     * becomes 4,310.34 — not still 5,000.00 — for an exempt client.
+     */
+    public function test_director_confirmed_worked_example_5000_becomes_4310_34_when_exempt(): void
+    {
+        $result = VatCalculator::forLine(5000.0, 1, vatExempt: true);
+
+        $this->assertSame(4310.34, $result['ex_vat_unit']);
+        $this->assertSame(0.0, $result['vat_amount_unit']);
+        $this->assertSame(4310.34, $result['line_total_excl_vat']);
+        $this->assertSame(0.0, $result['line_total_vat']);
+        $this->assertSame(4310.34, $result['line_total_incl_vat']);
     }
 }

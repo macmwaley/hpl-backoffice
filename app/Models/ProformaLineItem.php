@@ -13,13 +13,14 @@ class ProformaLineItem extends Model
 
     protected $fillable = [
         'proforma_invoice_id', 'product_id', 'item_no', 'model',
-        'description', 'unit_price_incl_vat', 'quantity',
+        'description', 'unit_price_incl_vat', 'discount_type', 'discount_value', 'quantity',
     ];
 
     protected function casts(): array
     {
         return [
             'unit_price_incl_vat' => 'decimal:2',
+            'discount_value' => 'decimal:2',
         ];
     }
 

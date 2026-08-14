@@ -20,6 +20,8 @@ class ProformaLineItemFactory extends Factory
             'model' => null,
             'description' => fake()->words(4, true),
             'unit_price_incl_vat' => fake()->randomFloat(2, 1000, 50000),
+            'discount_type' => null,
+            'discount_value' => null,
             'quantity' => fake()->numberBetween(1, 5),
         ];
     }

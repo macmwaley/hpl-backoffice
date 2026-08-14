@@ -13,8 +13,8 @@ class ProformaInvoice extends Model
     use HasFactory, HasUuids;
 
     protected $fillable = [
-        'doc_number', 'quotation_id', 'branch_id', 'client_id', 'created_by',
-        'invoice_date', 'validity_days', 'expiration_date', 'is_vat_exempt', 'status', 'voided_reason', 'reopen_reason',
+        'doc_number', 'quotation_id', 'branch_id', 'client_id', 'care_of', 'created_by',
+        'invoice_date', 'validity_days', 'expiration_date', 'is_vat_exempt', 'status', 'voided_reason', 'terms', 'reopen_reason',
     ];
 
     protected function casts(): array

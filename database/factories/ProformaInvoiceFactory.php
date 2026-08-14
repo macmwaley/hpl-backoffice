@@ -23,6 +23,7 @@ class ProformaInvoiceFactory extends Factory
             'quotation_id' => null,
             'branch_id' => Branch::factory(),
             'client_id' => Client::factory(),
+            'care_of' => null,
             'created_by' => User::factory(),
             'invoice_date' => $invoiceDate->toDateString(),
             'validity_days' => $validityDays,
@@ -30,6 +31,7 @@ class ProformaInvoiceFactory extends Factory
             'is_vat_exempt' => false,
             'status' => 'draft',
             'voided_reason' => null,
+            'terms' => null,
         ];
     }
 }

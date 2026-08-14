@@ -15,7 +15,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
     Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
 
-    // Policy Spec §2 query-scoping — see QuotationController::index().
+    // Page-hosting only — Policy Spec §2 query-scoping, search, and filters
+    // all live in App\Livewire\QuotationsIndex now (Quotations Index round).
     Route::get('/quotations', [QuotationController::class, 'index'])->name('quotations.index');
 
     // Page-hosting routes only — QuotationForm (Livewire) handles its own

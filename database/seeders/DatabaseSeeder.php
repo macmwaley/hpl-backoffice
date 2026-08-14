@@ -19,20 +19,20 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
+        // account_name deliberately not set — unused as of PDF & Branding
+        // Amendments §7 (see Branch model / config('company.account_label')).
         $cbd = Branch::firstOrCreate(['code' => 'CBD'], [
             'name' => 'CBD Branch',
             'address' => 'JKUAT Towers, Wabera Street - Formerly ICEA Building.',
             'phone' => '+254 790 039732 / 714 185 757 / 768 263 593',
             'paybill' => '145145',
-            'account_name' => 'Housewife\'s Paradise CBD',
         ]);
 
         $rivers = Branch::firstOrCreate(['code' => '2RV'], [
             'name' => 'Two Rivers Mall Branch',
-            'address' => 'Two Rivers Mall, Limuru Road, Nairobi.',
+            'address' => 'Two Rivers Mall, 2nd Floor',
             'phone' => '+254 790 039732',
-            'paybill' => '145145',
-            'account_name' => 'Housewife\'s Paradise 2RV',
+            'paybill' => '577108',
         ]);
 
         User::factory()->director()->create(['name' => 'Zul (Director)', 'email' => 'director@example.com']);

@@ -19,12 +19,14 @@ class QuotationFactory extends Factory
             'doc_number' => 'HWP-'.fake()->unique()->numerify('TEST-####'),
             'branch_id' => Branch::factory(),
             'client_id' => Client::factory(),
+            'care_of' => null,
             'created_by' => User::factory(),
             'validity_days' => 7,
             'quote_date' => now()->toDateString(),
             'is_vat_exempt' => false,
             'status' => 'draft',
             'voided_reason' => null,
+            'terms' => null,
         ];
     }
 }

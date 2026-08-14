@@ -21,7 +21,7 @@
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 flex gap-2">
                     @can('create', App\Models\Quotation::class)
-                        <a href="{{ route('quotations.create') }}" class="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white">
+                        <a href="{{ route('quotations.create') }}" class="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white">
                             New Quotation
                         </a>
                     @endcan

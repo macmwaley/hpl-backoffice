@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\ProformaInvoice;
 use App\Models\Quotation;
 use App\Services\DocumentNumberService;
+use App\Support\DiscountCalculator;
 use App\Support\VatCalculator;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DomPdf;
@@ -37,32 +39,18 @@ use Illuminate\View\View;
  */
 class QuotationController extends Controller
 {
-    private const TERMINAL_STATUSES = ['rejected', 'expired', 'voided', 'converted'];
-
     /**
-     * Policy Spec §2 query-scoping, Test Matrix cases #44-46: this is list
-     * FILTERING, not single-record authorization — QuotationPolicy::view()
-     * gates one record at a time and is irrelevant here. viewAny() just
-     * confirms the role is allowed to list at all (true for everyone); which
-     * *rows* they see is this match(), not a policy method.
+     * Page-hosting only, as of the Quotations Index round — the Policy Spec
+     * §2 query-scoping match(), plus search and status/branch filters, all
+     * moved into App\Livewire\QuotationsIndex, which needs live wire:model
+     * bindings for search-as-you-type and filter dropdowns without a full
+     * page reload per keystroke/selection. Same precedent as create()/
+     * edit(): the Livewire component authorizes and queries for itself
+     * (see QuotationsIndex::mount()), not this action.
      */
-    public function index(Request $request): View
+    public function index(): View
     {
-        $this->authorize('viewAny', Quotation::class);
-
-        $user = $request->user();
-
-        $quotations = match (true) {
-            in_array($user->role, ['director', 'it_officer']) => Quotation::query(),
-            $user->role === 'branch_manager' => Quotation::where('branch_id', $user->branch_id),
-            default => Quotation::where('created_by', $user->id),
-        };
-
-        $quotations = $quotations->with(['client', 'branch', 'creator'])
-            ->latest('quote_date')
-            ->paginate(20);
-
-        return view('quotations.index', compact('quotations'));
+        return view('quotations.index');
     }
 
     public function show(Quotation $quotation): View
@@ -103,23 +91,42 @@ class QuotationController extends Controller
 
     private function renderPdf(Quotation $quotation): DomPdf
     {
-        $lines = $quotation->lineItems->map(fn ($line) => [
-            'model' => $line->model,
-            'description' => $line->description,
-            'quantity' => $line->quantity,
-            'unit_price_incl_vat' => (float) $line->unit_price_incl_vat,
-            ...VatCalculator::forLine((float) $line->unit_price_incl_vat, $line->quantity, $quotation->is_vat_exempt),
-        ]);
+        $lines = $quotation->lineItems->map(function ($line) use ($quotation) {
+            $effectivePrice = DiscountCalculator::applyToUnitPrice(
+                (float) $line->unit_price_incl_vat,
+                $line->discount_type,
+                $line->discount_value !== null ? (float) $line->discount_value : null
+            );
+
+            return [
+                'model' => $line->model,
+                'description' => $line->description,
+                'quantity' => $line->quantity,
+                'unit_price_incl_vat' => $effectivePrice,
+                'discount_type' => $line->discount_type,
+                'discount_value' => $line->discount_value !== null ? (float) $line->discount_value : null,
+                ...VatCalculator::forLine($effectivePrice, $line->quantity, $quotation->is_vat_exempt),
+            ];
+        });
 
         $totals = VatCalculator::forDocument(
             $quotation->lineItems->map(fn ($line) => [
-                'unit_price_incl_vat' => (float) $line->unit_price_incl_vat,
+                'unit_price_incl_vat' => DiscountCalculator::applyToUnitPrice(
+                    (float) $line->unit_price_incl_vat,
+                    $line->discount_type,
+                    $line->discount_value !== null ? (float) $line->discount_value : null
+                ),
                 'quantity' => $line->quantity,
             ])->all(),
             $quotation->is_vat_exempt
         );
 
-        return Pdf::loadView('pdf.quotation', compact('quotation', 'lines', 'totals'));
+        // PDF & Branding Amendments §2: the letterhead shows both branches'
+        // addresses on every document, regardless of which branch issued
+        // it — a company-wide letterhead element, not per-branch data.
+        $branches = Branch::query()->orderBy('code')->get();
+
+        return Pdf::loadView('pdf.quotation', compact('quotation', 'lines', 'totals', 'branches'));
     }
 
     public function accept(Quotation $quotation): RedirectResponse
@@ -175,11 +182,13 @@ class QuotationController extends Controller
                 'quotation_id' => $quotation->id,
                 'branch_id' => $quotation->branch_id,
                 'client_id' => $quotation->client_id,
+                'care_of' => $quotation->care_of,
                 'created_by' => auth()->id(),
                 'invoice_date' => $invoiceDate->toDateString(),
                 'validity_days' => $quotation->validity_days,
                 'expiration_date' => $invoiceDate->copy()->addDays($quotation->validity_days)->toDateString(),
                 'is_vat_exempt' => $quotation->is_vat_exempt,
+                'terms' => $quotation->terms,
                 'status' => 'draft',
             ]);
 
@@ -190,6 +199,8 @@ class QuotationController extends Controller
                     'model' => $line->model,
                     'description' => $line->description,
                     'unit_price_incl_vat' => $line->unit_price_incl_vat,
+                    'discount_type' => $line->discount_type,
+                    'discount_value' => $line->discount_value,
                     'quantity' => $line->quantity,
                 ]);
             }
@@ -222,7 +233,7 @@ class QuotationController extends Controller
     private function ensureNotTerminal(Quotation $quotation): void
     {
         abort_if(
-            in_array($quotation->status, self::TERMINAL_STATUSES, true),
+            in_array($quotation->status, Quotation::TERMINAL_STATUSES, true),
             403,
             'This quotation is already in a terminal status. Use DocumentReopenService, not this endpoint.'
         );

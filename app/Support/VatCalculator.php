@@ -26,24 +26,33 @@ class VatCalculator
      * multiplying by 110 gives 474,137.40 — visibly wrong against the real
      * document. Only "compute precise, round once" reproduces it exactly.
      *
+     * VAT exemption (PDF & Branding Amendments §4, a correction to earlier
+     * behavior): exemption changes what the client is CHARGED, not the
+     * underlying ex-VAT/VAT math, which is computed identically either way.
+     * A non-exempt client pays unit_price_incl_vat; an exempt client pays
+     * the ex-VAT price instead — the 16% portion is dropped, not just
+     * hidden from the printed VAT column. Confirmed by the Director against
+     * a real generated quote: a 5,000.00 incl-VAT item becomes 4,310.34 for
+     * an exempt client, not still 5,000.00 with VAT columns zeroed.
+     *
      * @return array{ex_vat_unit: float, vat_amount_unit: float, line_total_excl_vat: float, line_total_vat: float, line_total_incl_vat: float}
      */
     public static function forLine(float $unitPriceInclVat, int $quantity, bool $vatExempt): array
     {
-        $exVatUnitPrecise = $vatExempt
-            ? $unitPriceInclVat
-            : $unitPriceInclVat / (1 + self::VAT_RATE);
+        // Ex-VAT price is computed the same way regardless of exemption.
+        $exVatUnitPrecise = $unitPriceInclVat / (1 + self::VAT_RATE);
+        $vatAmountUnitPrecise = $exVatUnitPrecise * self::VAT_RATE;
 
-        $vatAmountUnitPrecise = $vatExempt
-            ? 0.0
-            : $exVatUnitPrecise * self::VAT_RATE;
+        // What the client actually pays per unit: full price normally,
+        // ex-VAT price only when exempt (the VAT portion is dropped, not charged).
+        $chargedUnitPrecise = $vatExempt ? $exVatUnitPrecise : $unitPriceInclVat;
 
         return [
             'ex_vat_unit' => round($exVatUnitPrecise, 2),
-            'vat_amount_unit' => round($vatAmountUnitPrecise, 2),
+            'vat_amount_unit' => $vatExempt ? 0.0 : round($vatAmountUnitPrecise, 2),
             'line_total_excl_vat' => round($exVatUnitPrecise * $quantity, 2),
-            'line_total_vat' => round($vatAmountUnitPrecise * $quantity, 2),
-            'line_total_incl_vat' => round($unitPriceInclVat * $quantity, 2),
+            'line_total_vat' => $vatExempt ? 0.0 : round($vatAmountUnitPrecise * $quantity, 2),
+            'line_total_incl_vat' => round($chargedUnitPrecise * $quantity, 2), // what the client pays
         ];
     }
 

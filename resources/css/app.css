@@ -6,4 +6,20 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /*
+     * Save Alert, Breadcrumbs & Brand Theming round §3: HPL's brand red,
+     * not a new eyeballed color — brand-600 is the exact value
+     * resources/views/pdf/quotation.blade.php already uses for the
+     * banner/table-header red (#E2231A), and brand-50 reuses the PDF's
+     * info-box tint (#F6DCDC) for hover/light backgrounds, so the PDF and
+     * the platform UI draw from the same palette. brand-700 is a darkened
+     * variant (no equivalent in the PDF, which never needs a hover state)
+     * for hover/focus states on buttons and links. Status colors
+     * (green/success, red-for-void via bare `red-*`, amber-for-exempt) are
+     * deliberately untouched — only the primary action color moves.
+     */
+    --color-brand-50: #f6dcdc;
+    --color-brand-600: #e2231a;
+    --color-brand-700: #c01e16;
 }

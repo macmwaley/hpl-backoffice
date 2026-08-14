@@ -11,6 +11,11 @@ class Branch extends Model
 {
     use HasFactory, HasUuids;
 
+    // account_name is unused as of PDF & Branding Amendments §7: "YOUR NAME"
+    // on the Paybill/Account PDF line is the correct, fixed M-Pesa payer
+    // convention, not per-branch data (see config('company.account_label')).
+    // Kept in fillable/schema rather than a destructive migration, in case
+    // it's repurposed later.
     protected $fillable = ['code', 'name', 'address', 'phone', 'paybill', 'account_name'];
 
     public function users(): HasMany

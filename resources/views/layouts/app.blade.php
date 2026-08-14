@@ -14,6 +14,8 @@
     </head>
     <body class="font-sans antialiased">
         <div class="min-h-screen bg-gray-100">
+            <x-flash-messages />
+
             <livewire:layout.navigation />
 
             <!-- Page Heading -->
