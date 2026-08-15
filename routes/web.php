@@ -10,7 +10,7 @@ use App\Http\Controllers\UserController;
 use App\Models\Quotation;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome');
+Route::redirect('/', '/login');
 
 Route::middleware('auth')->group(function () {
     // Role/branch_id are live here — see DashboardController.
