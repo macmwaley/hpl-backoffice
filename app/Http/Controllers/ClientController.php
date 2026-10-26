@@ -9,6 +9,15 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
+/**
+ * M2 Spec §1/§4. No client-level branch scoping (Policy Spec §7) — any
+ * branch can quote to any client, so index() isn't filtered by branch_id.
+ *
+ * JSON throughout: this backs the search-as-you-type + inline-creation
+ * Livewire component (App\Livewire\ClientPicker), not a standalone
+ * client-management page — the M2 spec describes clients as something
+ * staff create in the moment of quoting, not managed separately.
+ */
 class ClientController extends Controller
 {
     public function index(Request $request): JsonResponse|View
@@ -16,6 +25,7 @@ class ClientController extends Controller
         $this->authorize('viewAny', Client::class);
 
         $search = trim((string) $request->query('q', ''));
+
         $clients = Client::query()
             ->when($search !== '', fn ($query) => $query->where('name', 'like', "%{$search}%"))
             ->orderBy('name')
@@ -32,6 +42,7 @@ class ClientController extends Controller
     public function store(Request $request): JsonResponse
     {
         $this->authorize('create', Client::class);
+
         $client = Client::create($this->validated($request));
 
         return response()->json($client, 201);
@@ -52,6 +63,9 @@ class ClientController extends Controller
         return redirect()->route('clients.edit', $client)->with('success', 'Client details updated successfully.');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function validated(Request $request): array
     {
         return $request->validate([
@@ -63,5 +77,6 @@ class ClientController extends Controller
             'address' => ['nullable', 'string'],
             'tax_exempt' => ['sometimes', 'boolean'],
         ]);
+
     }
 }

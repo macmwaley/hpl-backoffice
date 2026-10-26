@@ -12,15 +12,25 @@ class ProformaLineItem extends Model
     use HasFactory, HasUuids;
 
     protected $fillable = [
-        'proforma_invoice_id', 'product_id', 'item_no', 'model', 'description', 'image_path',
-        'unit_price_incl_vat', 'discount_type', 'discount_value', 'quantity',
+        'proforma_invoice_id', 'product_id', 'item_no', 'model',
+        'description', 'image_path', 'unit_price_incl_vat', 'discount_type', 'discount_value', 'quantity',
     ];
 
     protected function casts(): array
     {
-        return ['unit_price_incl_vat' => 'decimal:2', 'discount_value' => 'decimal:2'];
+        return [
+            'unit_price_incl_vat' => 'decimal:2',
+            'discount_value' => 'decimal:2',
+        ];
     }
 
-    public function proformaInvoice(): BelongsTo { return $this->belongsTo(ProformaInvoice::class); }
-    public function product(): BelongsTo { return $this->belongsTo(Product::class); }
+    public function proformaInvoice(): BelongsTo
+    {
+        return $this->belongsTo(ProformaInvoice::class);
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
 }

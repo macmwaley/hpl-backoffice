@@ -451,6 +451,23 @@ class QuotationControllerTest extends TestCase
         $this->assertSame('10.00', $line->discount_value);
     }
 
+    public function test_image_path_carries_over_from_quotation_to_proforma(): void
+    {
+        $user = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = $this->quotation(['created_by' => $user->id, 'status' => 'accepted']);
+        QuotationLineItem::factory()->create([
+            'quotation_id' => $quotation->id,
+            'image_path' => 'quote-images/product.webp',
+        ]);
+
+        $this->actingAs($user)->post(route('quotations.convert', $quotation));
+
+        $this->assertSame(
+            'quote-images/product.webp',
+            $quotation->fresh()->proformaInvoice->lineItems->sole()->image_path
+        );
+    }
+
     public function test_cannot_convert_a_quotation_that_is_not_accepted(): void
     {
         $user = User::factory()->salesStaff($this->cbd)->create();
