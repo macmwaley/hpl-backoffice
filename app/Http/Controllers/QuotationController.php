@@ -101,6 +101,7 @@ class QuotationController extends Controller
             return [
                 'model' => $line->model,
                 'description' => $line->description,
+                'image_path' => $line->image_path,
                 'quantity' => $line->quantity,
                 'unit_price_incl_vat' => $effectivePrice,
                 'discount_type' => $line->discount_type,
@@ -125,8 +126,9 @@ class QuotationController extends Controller
         // addresses on every document, regardless of which branch issued
         // it — a company-wide letterhead element, not per-branch data.
         $branches = Branch::query()->orderBy('code')->get();
+        $showImages = $lines->contains(fn ($line) => ! empty($line['image_path']));
 
-        return Pdf::loadView('pdf.quotation', compact('quotation', 'lines', 'totals', 'branches'));
+        return Pdf::loadView('pdf.quotation', compact('quotation', 'lines', 'totals', 'branches', 'showImages'));
     }
 
     public function accept(Quotation $quotation): RedirectResponse
@@ -198,6 +200,7 @@ class QuotationController extends Controller
                     'item_no' => $line->item_no,
                     'model' => $line->model,
                     'description' => $line->description,
+                    'image_path' => $line->image_path,
                     'unit_price_incl_vat' => $line->unit_price_incl_vat,
                     'discount_type' => $line->discount_type,
                     'discount_value' => $line->discount_value,

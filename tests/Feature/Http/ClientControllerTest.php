@@ -83,6 +83,53 @@ class ClientControllerTest extends TestCase
         $response->assertJsonValidationErrors(['name', 'type']);
     }
 
+    public function test_html_index_and_edit_pages_are_available(): void
+    {
+        $user = User::factory()->salesStaff()->create();
+        $client = Client::factory()->create(['name' => 'Editable Client']);
+
+        $this->actingAs($user)
+            ->get(route('clients.index'))
+            ->assertOk()
+            ->assertSee('Editable Client')
+            ->assertSee(route('clients.edit', $client));
+
+        $this->actingAs($user)
+            ->get(route('clients.edit', $client))
+            ->assertOk()
+            ->assertSee('Edit client')
+            ->assertSee('KRA PIN');
+    }
+
+    public function test_update_persists_all_editable_client_details(): void
+    {
+        $user = User::factory()->salesStaff()->create();
+        $client = Client::factory()->create();
+
+        $this->actingAs($user)
+            ->put(route('clients.update', $client), [
+                'name' => 'Updated Client Ltd',
+                'type' => 'corporate',
+                'pin' => 'P051234567X',
+                'phone' => '0700123456',
+                'email' => 'accounts@example.test',
+                'address' => 'Nairobi',
+                'tax_exempt' => '1',
+            ])
+            ->assertRedirect(route('clients.edit', $client))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('clients', [
+            'id' => $client->id,
+            'name' => 'Updated Client Ltd',
+            'pin' => 'P051234567X',
+            'phone' => '0700123456',
+            'email' => 'accounts@example.test',
+            'address' => 'Nairobi',
+            'tax_exempt' => true,
+        ]);
+    }
+
     public function test_every_role_can_view_and_create_clients(): void
     {
         foreach ([

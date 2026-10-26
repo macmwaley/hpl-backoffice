@@ -12,10 +12,12 @@ use App\Support\VatCalculator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * M2 Spec §3/§5 step 4: create/edit form, with live-computed (never
@@ -26,6 +28,8 @@ use Livewire\Component;
  */
 class QuotationForm extends Component
 {
+    use WithFileUploads;
+
     public ?Quotation $quotation = null;
 
     public ?string $clientId = null;
@@ -44,8 +48,11 @@ class QuotationForm extends Component
 
     public ?string $terms = null;
 
-    /** @var list<array{product_id: ?string, product_search: string, model: ?string, description: string, unit_price_incl_vat: float, discount_type: ?string, discount_value: mixed, quantity: int}> */
+    /** @var list<array{product_id: ?string, product_search: string, model: ?string, description: string, image_path: ?string, unit_price_incl_vat: float, discount_type: ?string, discount_value: mixed, quantity: int}> */
     public array $lineItems = [];
+
+    /** @var array<int, mixed> */
+    public array $lineImages = [];
 
     /**
      * Form Fixes round 2, §2: the form's state exactly as of mount() —
@@ -85,6 +92,7 @@ class QuotationForm extends Component
                 'product_search' => '',
                 'model' => $line->model,
                 'description' => $line->description,
+                'image_path' => $line->image_path,
                 'unit_price_incl_vat' => (float) $line->unit_price_incl_vat,
                 'discount_type' => $line->discount_type,
                 'discount_value' => $line->discount_value !== null ? (float) $line->discount_value : null,
@@ -127,6 +135,7 @@ class QuotationForm extends Component
             'product_search' => '',
             'model' => null,
             'description' => '',
+            'image_path' => null,
             'unit_price_incl_vat' => 0,
             'discount_type' => null,
             'discount_value' => null,
@@ -136,8 +145,15 @@ class QuotationForm extends Component
 
     public function removeLineItem(int $index): void
     {
-        unset($this->lineItems[$index]);
+        unset($this->lineItems[$index], $this->lineImages[$index]);
         $this->lineItems = array_values($this->lineItems);
+        $this->lineImages = array_values($this->lineImages);
+    }
+
+    public function removeLineImage(int $index): void
+    {
+        $this->lineImages[$index] = null;
+        $this->lineItems[$index]['image_path'] = null;
     }
 
     #[On('client-selected')]
@@ -263,7 +279,8 @@ class QuotationForm extends Component
     #[Computed]
     public function isDirty(): bool
     {
-        return $this->currentSnapshot() !== $this->originalSnapshot;
+        return $this->currentSnapshot() !== $this->originalSnapshot
+            || collect($this->lineImages)->filter()->isNotEmpty();
     }
 
     #[Computed]
@@ -311,7 +328,12 @@ class QuotationForm extends Component
                 },
             ],
             'lineItems.*.quantity' => ['required', 'integer', 'min:1'],
+            'lineImages.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
         ]);
+
+        $previousImagePaths = $isEditing
+            ? $this->quotation->lineItems->pluck('image_path')->filter()->all()
+            : [];
 
         if ($isEditing) {
             $this->quotation->update([
@@ -344,18 +366,27 @@ class QuotationForm extends Component
 
         foreach ($this->lineItems as $i => $line) {
             $discountType = ($line['discount_type'] ?? '') !== '' ? $line['discount_type'] : null;
+            $imagePath = $line['image_path'] ?? null;
+
+            if (! empty($this->lineImages[$i])) {
+                $imagePath = $this->lineImages[$i]->store('quote-images', 'public');
+            }
 
             $quotation->lineItems()->create([
                 'product_id' => $line['product_id'] ?? null,
                 'item_no' => $i + 1,
                 'model' => $line['model'] ?: null,
                 'description' => $line['description'],
+                'image_path' => $imagePath,
                 'unit_price_incl_vat' => $line['unit_price_incl_vat'],
                 'discount_type' => $discountType,
                 'discount_value' => $discountType !== null && $line['discount_value'] !== '' ? $line['discount_value'] : null,
                 'quantity' => $line['quantity'],
             ]);
         }
+
+        $retainedImagePaths = $quotation->lineItems()->pluck('image_path')->filter()->all();
+        Storage::disk('public')->delete(array_values(array_diff($previousImagePaths, $retainedImagePaths)));
 
         // Bug fix (Form Fixes round 2, §1): the dispatch('quotation-saved')
         // this replaced was never listened to anywhere in the codebase — a

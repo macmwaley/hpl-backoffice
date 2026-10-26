@@ -18,6 +18,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
     Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
+    Route::get('/clients/{client}/edit', [ClientController::class, 'edit'])->name('clients.edit');
+    Route::put('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');
 
     // Page-hosting only — Policy Spec §2 query-scoping, search, and filters
     // all live in App\Livewire\QuotationsIndex now (Quotations Index round).

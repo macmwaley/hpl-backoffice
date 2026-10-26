@@ -30,6 +30,7 @@
 
     .items th { background: #E2231A; color: #fff; padding: 4px; font-size: 8px; border: 1px solid #fff; }
     .items td { border: 1px solid #ccc; padding: 4px; font-size: 9px; }
+    .item-image { width: 52px; height: 52px; object-fit: contain; }
     .items .total-row td { background: #E2231A; color: #fff; font-weight: bold; border: 1px solid #E2231A; }
 
     .vat-exempt-badge { color: #B45309; font-weight: bold; font-size: 11px; }
@@ -79,7 +80,7 @@
     <tr><td><span class="label">C/O</span> {{ $quotation->care_of }}</td></tr>
     <tr><td><span class="label">Number:</span> {{ $quotation->client->phone }}</td></tr>
     <tr><td><span class="label">Email</span> {{ $quotation->client->email }}</td></tr>
-    <tr><td><span class="label">PIN:</span> {{ $quotation->client->pin }}</td></tr>
+    <tr><td><span class="label">KRA PIN:</span> {{ $quotation->client->pin ?: '—' }}</td></tr>
 </table>
 
 <p class="mt">Thank you for your inquiry dated: {{ $quotation->quote_date->format('F j, Y') }}</p>
@@ -93,6 +94,9 @@
     <thead>
         <tr>
             <th>ITEM</th>
+            @if ($showImages)
+                <th>IMAGE</th>
+            @endif
             <th>MODEL</th>
             <th>DESCRIPTION</th>
             <th>UNIT PRICE<br>(-VAT)</th>
@@ -107,6 +111,13 @@
         @foreach ($lines as $i => $line)
             <tr>
                 <td class="center">{{ $i + 1 }}</td>
+                @if ($showImages)
+                    <td class="center">
+                        @if ($line['image_path'] && file_exists(storage_path('app/public/'.$line['image_path'])))
+                            <img class="item-image" src="{{ storage_path('app/public/'.$line['image_path']) }}" alt="">
+                        @endif
+                    </td>
+                @endif
                 <td>{{ $line['model'] }}</td>
                 <td>
                     {{ $line['description'] }}

@@ -8,6 +8,7 @@
         @if ($clientName)
             <div class="mt-1 flex flex-wrap items-center gap-2">
                 <span class="font-medium">{{ $clientName }}</span>
+                <a href="{{ route('clients.edit', $clientId) }}" class="min-h-[44px] px-2 py-3 text-sm text-brand-600">Edit client</a>
                 <button type="button" wire:click="$set('clientId', null)" class="min-h-[44px] px-2 text-sm text-brand-600">Change client</button>
             </div>
         @else
@@ -110,6 +111,28 @@
                         placeholder="Model (optional)"
                         class="block w-full min-h-[44px] rounded-md border-gray-300 text-sm shadow-sm"
                     >
+                </div>
+
+                <div class="rounded-md bg-gray-50 p-3">
+                    <label for="line-image-{{ $index }}" class="block text-xs font-medium text-gray-600">Product image (optional)</label>
+                    <input
+                        id="line-image-{{ $index }}"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        wire:model="lineImages.{{ $index }}"
+                        class="mt-2 block w-full text-sm"
+                    >
+                    @error("lineImages.{$index}") <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+
+                    @if (! empty($lineImages[$index]))
+                        <img src="{{ $lineImages[$index]->temporaryUrl() }}" class="mt-2 h-20 w-20 rounded object-contain" alt="Selected product image preview">
+                    @elseif (! empty($line['image_path']))
+                        <img src="{{ asset('storage/'.$line['image_path']) }}" class="mt-2 h-20 w-20 rounded object-contain" alt="Current product image">
+                    @endif
+
+                    @if (! empty($lineImages[$index]) || ! empty($line['image_path']))
+                        <button type="button" wire:click="removeLineImage({{ $index }})" class="mt-1 min-h-[44px] text-xs text-red-600">Remove image</button>
+                    @endif
                 </div>
 
                 <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:items-end">

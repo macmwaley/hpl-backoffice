@@ -10,6 +10,8 @@ use App\Models\Quotation;
 use App\Models\QuotationLineItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -142,6 +144,63 @@ class QuotationFormTest extends TestCase
             ->assertCount('lineItems', 2)
             ->call('removeLineItem', 0)
             ->assertCount('lineItems', 1);
+    }
+
+    public function test_new_form_renders_the_client_picker_component(): void
+    {
+        $user = User::factory()->salesStaff($this->cbd)->create();
+
+        Livewire::actingAs($user)
+            ->test(QuotationForm::class)
+            ->assertSeeLivewire('client-picker')
+            ->assertDontSee("@livewire('client-picker', [])");
+    }
+
+    public function test_jpeg_image_upload_is_persisted_with_the_line_item(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->salesStaff($this->cbd)->create();
+
+        Livewire::actingAs($user)
+            ->test(QuotationForm::class)
+            ->call('onClientSelected', $this->client->id)
+            ->set('lineItems.0.description', 'Item with image')
+            ->set('lineItems.0.unit_price_incl_vat', 100)
+            ->set('lineItems.0.quantity', 1)
+            ->set('lineImages.0', UploadedFile::fake()->image('product.jpg', 300, 300))
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $imagePath = Quotation::query()->sole()->lineItems->sole()->image_path;
+        $this->assertNotNull($imagePath);
+        Storage::disk('public')->assertExists($imagePath);
+    }
+
+    public function test_removing_an_existing_image_clears_the_path_and_deletes_the_file(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('quote-images/existing.jpg', 'image-data');
+        $user = User::factory()->salesStaff($this->cbd)->create();
+        $quotation = Quotation::factory()->create([
+            'branch_id' => $this->cbd->id,
+            'client_id' => $this->client->id,
+            'created_by' => $user->id,
+            'status' => 'draft',
+        ]);
+        QuotationLineItem::factory()->create([
+            'quotation_id' => $quotation->id,
+            'image_path' => 'quote-images/existing.jpg',
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(QuotationForm::class, ['quotation' => $quotation])
+            ->assertSet('lineItems.0.image_path', 'quote-images/existing.jpg')
+            ->call('removeLineImage', 0)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertNull($quotation->fresh()->lineItems->sole()->image_path);
+        Storage::disk('public')->assertMissing('quote-images/existing.jpg');
     }
 
     public function test_save_requires_a_client_and_at_least_one_valid_line_item(): void

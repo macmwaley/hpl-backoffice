@@ -13,7 +13,7 @@ class QuotationLineItem extends Model
 
     protected $fillable = [
         'quotation_id', 'product_id', 'item_no', 'model',
-        'description', 'unit_price_incl_vat', 'discount_type', 'discount_value', 'quantity',
+        'description', 'image_path', 'unit_price_incl_vat', 'discount_type', 'discount_value', 'quantity',
     ];
 
     protected function casts(): array

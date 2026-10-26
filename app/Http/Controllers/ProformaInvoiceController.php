@@ -108,6 +108,7 @@ class ProformaInvoiceController extends Controller
             return [
                 'model' => $line->model,
                 'description' => $line->description,
+                'image_path' => $line->image_path,
                 'quantity' => $line->quantity,
                 'unit_price_incl_vat' => $effectivePrice,
                 'discount_type' => $line->discount_type,
@@ -132,8 +133,9 @@ class ProformaInvoiceController extends Controller
         // Branding Amendments §2) — both branches' addresses regardless of
         // which branch issued the document.
         $branches = Branch::query()->orderBy('code')->get();
+        $showImages = $lines->contains(fn ($line) => ! empty($line['image_path']));
 
-        return Pdf::loadView('pdf.proforma', compact('proformaInvoice', 'lines', 'totals', 'branches'));
+        return Pdf::loadView('pdf.proforma', compact('proformaInvoice', 'lines', 'totals', 'branches', 'showImages'));
     }
 
     private function ensureStatus(ProformaInvoice $proformaInvoice, string $expected): void
