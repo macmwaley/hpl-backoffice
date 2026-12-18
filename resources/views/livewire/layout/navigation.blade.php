@@ -38,7 +38,7 @@ new class extends Component
                         {{ __('Quotations') }}
                     </x-nav-link>
 
-                    @can('viewAny', App\\Models\\Client::class)
+                    @can('viewAny', App\Models\Client::class)
                         <x-nav-link :href="route('clients.index')" :active="request()->routeIs('clients.*')" wire:navigate>
                             {{ __('Clients') }}
                         </x-nav-link>
@@ -115,7 +115,7 @@ new class extends Component
                 {{ __('Quotations') }}
             </x-responsive-nav-link>
 
-            @can('viewAny', App\\Models\\Client::class)
+            @can('viewAny', App\Models\Client::class)
                 <x-responsive-nav-link :href="route('clients.index')" :active="request()->routeIs('clients.*')" wire:navigate>
                     {{ __('Clients') }}
                 </x-responsive-nav-link>
