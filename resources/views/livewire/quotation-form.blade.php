@@ -19,14 +19,14 @@
 
     <div>
         <label for="care-of" class="block text-sm font-medium text-gray-700">C/O (contact person, optional)</label>
-        <input id="care-of" type="text" wire:model="careOf" class="mt-1 block w-full min-h-[44px] rounded-md border-gray-300 shadow-sm">
+        <input id="care-of" type="text" wire:model.live.debounce.300ms="careOf" class="mt-1 block w-full min-h-[44px] rounded-md border-gray-300 shadow-sm">
         @error('careOf') <span class="text-sm text-red-600">{{ $message }}</span> @enderror
     </div>
 
     @if (is_null(auth()->user()->branch_id))
         <div>
             <label for="branch" class="block text-sm font-medium text-gray-700">Branch</label>
-            <select id="branch" wire:model="branchId" class="mt-1 block w-full min-h-[44px] rounded-md border-gray-300 shadow-sm">
+            <select id="branch" wire:model.live="branchId" class="mt-1 block w-full min-h-[44px] rounded-md border-gray-300 shadow-sm">
                 <option value="">Select branch…</option>
                 @foreach ($this->branches as $branch)
                     <option value="{{ $branch->id }}">{{ $branch->code }} — {{ $branch->name }}</option>
@@ -39,12 +39,12 @@
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
             <label for="quote-date" class="block text-sm font-medium text-gray-700">Quote date</label>
-            <input id="quote-date" type="date" wire:model="quoteDate" class="mt-1 block w-full min-h-[44px] rounded-md border-gray-300 shadow-sm">
+            <input id="quote-date" type="date" wire:model.live="quoteDate" class="mt-1 block w-full min-h-[44px] rounded-md border-gray-300 shadow-sm">
             @error('quoteDate') <span class="text-sm text-red-600">{{ $message }}</span> @enderror
         </div>
         <div>
             <label for="validity-days" class="block text-sm font-medium text-gray-700">Validity (days)</label>
-            <input id="validity-days" type="number" min="1" wire:model="validityDays" class="mt-1 block w-full min-h-[44px] rounded-md border-gray-300 shadow-sm">
+            <input id="validity-days" type="number" min="1" wire:model.live="validityDays" class="mt-1 block w-full min-h-[44px] rounded-md border-gray-300 shadow-sm">
             @error('validityDays') <span class="text-sm text-red-600">{{ $message }}</span> @enderror
         </div>
     </div>
@@ -98,7 +98,7 @@
                             @endif
                             <input
                                 type="text"
-                                wire:model="lineItems.{{ $index }}.description"
+                                wire:model.live.debounce.300ms="lineItems.{{ $index }}.description"
                                 placeholder="Description (custom entry)"
                                 class="mt-1 block w-full min-h-[44px] rounded-md border-gray-300 text-sm shadow-sm"
                             >
@@ -107,7 +107,7 @@
                     </div>
                     <input
                         type="text"
-                        wire:model="lineItems.{{ $index }}.model"
+                        wire:model.live.debounce.300ms="lineItems.{{ $index }}.model"
                         placeholder="Model (optional)"
                         class="block w-full min-h-[44px] rounded-md border-gray-300 text-sm shadow-sm"
                     >
@@ -199,7 +199,7 @@
 
     <div>
         <label for="terms" class="block text-sm font-medium text-gray-700">Terms</label>
-        <textarea id="terms" wire:model="terms" rows="4" class="mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm"></textarea>
+        <textarea id="terms" wire:model.live.debounce.300ms="terms" rows="4" class="mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm"></textarea>
         <p class="mt-1 text-xs text-gray-500">Pre-filled — edit freely (e.g. to add bank transfer/RTGS details for this client).</p>
         @error('terms') <span class="text-sm text-red-600">{{ $message }}</span> @enderror
     </div>
